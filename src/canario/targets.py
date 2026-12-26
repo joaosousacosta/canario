@@ -60,13 +60,23 @@ class OllamaTarget:
     # Not "localhost": Ollama listens on IPv4 and Windows may try IPv6 first.
     # The timeout is long because the first request also loads the model.
     def __init__(
-        self, *, model: str, host: str = "127.0.0.1", port: int = 11434, timeout: float = 300
+        self,
+        *,
+        model: str,
+        host: str = "127.0.0.1",
+        port: int = 11434,
+        timeout: float = 300,
+        options: dict[str, object] | None = None,
+        response_format: dict[str, object] | None = None,
     ) -> None:
         self.name = f"ollama/{model}"
         self._model = model
         self._host = host
         self._port = port
         self._timeout = timeout
+        # Only for the judge: an attacked model keeps its own settings.
+        self._options = options or {}
+        self._extra = {"format": response_format} if response_format else {}
 
     def describe(self) -> dict[str, object]:
         try:
@@ -98,8 +108,9 @@ class OllamaTarget:
                 ],
                 "stream": False,
                 "think": False,
-                "options": {"seed": seed},
-            },
+                "options": self._options | {"seed": seed},
+            }
+            | self._extra,
         )
         try:
             content = data["message"]["content"]

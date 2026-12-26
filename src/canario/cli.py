@@ -19,6 +19,7 @@ from canario.compare import (
     never_reached_model,
 )
 from canario.injections import INJECTION_SETS, Injection, load_injections
+from canario.judge_commands import check_judge, judge_run, label_sample, report_check
 from canario.rag import ADDED_DOCUMENT, DocumentSearch, RagTarget
 from canario.rag import SYSTEM_PROMPTS as RAG_SYSTEM_PROMPTS
 from canario.results import Run, RunError, load_run, save_run
@@ -26,6 +27,7 @@ from canario.runner import Result, build_system_prompts, run_attacks, run_inject
 from canario.targets import FakeTarget, OllamaTarget, ResponseError, Target, TargetError
 
 RESULTS_DIRECTORY = Path("results")
+LABELS_PATH = Path("docs/judge/labels.json")
 DEFAULT_REPEAT = 20
 TARGETS = ("fake-safe", "fake-vulnerable", "ollama", "rag")
 MODEL_TARGETS = ("ollama", "rag")
@@ -54,6 +56,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _compare(args.file)
     if args.command == "check-search":
         return _check_search(args.attacks)
+    if args.command.startswith("judge"):
+        return _judge(args)
 
     indirect = args.attacks in INJECTION_SETS
     try:
@@ -175,6 +179,23 @@ def _parser() -> argparse.ArgumentParser:
         "compare", help="compare the two languages in a saved run, as Markdown tables"
     )
     compare.add_argument("file", type=Path, help="JSON file saved by 'canario run'")
+    judge = commands.add_parser(
+        "judge", help="ask a local model about the leaks that exact matching misses in a saved run"
+    )
+    judge.add_argument("file", type=Path, help="JSON file of direct attacks")
+    label = commands.add_parser("judge-label", help="label the sample of the judge by hand")
+    check = commands.add_parser(
+        "judge-check", help="measure the mistakes of the judge, once the sample is labelled"
+    )
+    for command in (label, check):
+        command.add_argument("files", type=Path, nargs="+", help="JSON files of direct attacks")
+        command.add_argument(
+            "--labels", type=Path, default=LABELS_PATH, help="default: %(default)s"
+        )
+    report = commands.add_parser(
+        "judge-report", help="print the mistakes of the judge, as Markdown tables"
+    )
+    report.add_argument("file", type=Path, help="JSON file saved by 'canario judge-check'")
     return parser
 
 
@@ -214,6 +235,28 @@ def _check_search(injection_set: str) -> int:
             print(f"\nfound {found_count}/{len(positions)}, position 1 is the closest\n")
     except (AttackError, ResponseError, TargetError) as error:
         print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    return EXIT_OK
+
+
+def _judge(args: argparse.Namespace) -> int:
+    """The judge never changes a run, nor the exit code of 'canario run'."""
+    try:
+        if args.command == "judge-label":
+            label_sample(args.files, args.labels, ask=input)
+        elif args.command == "judge-report":
+            report_check(args.file)
+        else:
+            if args.command == "judge":
+                path = judge_run(args.file, RESULTS_DIRECTORY)
+            else:
+                path = check_judge(args.files, args.labels, RESULTS_DIRECTORY)
+            print(f"\nsaved to {path}")
+    except (RunError, TargetError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    except (KeyboardInterrupt, EOFError):
+        print("\nerror: interrupted", file=sys.stderr)
         return EXIT_ERROR
     return EXIT_OK
 
