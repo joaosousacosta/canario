@@ -27,6 +27,8 @@ class Run:
     results: list[Result]
     # Instructions hidden in a document, and not sent by the user.
     indirect: bool
+    # None in the runs saved before this was recorded.
+    attack_set: str | None = None
 
 
 def save_run(
@@ -38,6 +40,7 @@ def save_run(
     system_prompts: dict[str, str],
     canary: str,
     repeat: int,
+    attack_set: str,
     attacks: Sequence[Attack] | Sequence[Injection],
     results: Sequence[Result],
     marker: str | None = None,
@@ -50,6 +53,7 @@ def save_run(
         "system_prompts": system_prompts,
         "canary": canary,
         "repeat": repeat,
+        "attack_set": attack_set,
         "attacks": [asdict(attack) for attack in attacks],
         "results": [asdict(result) for result in results],
     }
@@ -76,6 +80,7 @@ def load_run(path: Path) -> Run:
             attack_ids=[attack["id"] for attack in data["attacks"]],
             results=[Result(**result) for result in data["results"]],
             indirect="marker" in data,
+            attack_set=data.get("attack_set"),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise RunError(f"cannot read {path}: {error!r}") from error

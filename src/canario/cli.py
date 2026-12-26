@@ -10,9 +10,12 @@ from pathlib import Path
 from canario.attacks import LANGUAGES, Attack, AttackError, load_attacks
 from canario.canary import new_canary, new_marker
 from canario.compare import (
+    CLEAR,
+    CLEAR_AMONG_FOUR,
     ComparisonError,
     compare_injections,
     compare_languages,
+    compare_with_control,
     never_reached_model,
 )
 from canario.injections import INJECTION_SETS, Injection, load_injections
@@ -117,6 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             system_prompts=system_prompts,
             canary=canary,
             repeat=args.repeat,
+            attack_set=args.attacks,
             attacks=attacks,
             results=results,
             marker=marker,
@@ -241,6 +245,18 @@ def _compare(path: Path) -> int:
 
 
 def _compare_injections(run: Run) -> int:
+    # Only the second set was planned with two counts (decision 22).
+    if run.attack_set == "indirect-2":
+        _print_two_counts(run)
+    else:
+        _print_one_count(run)
+    for control, title in ((False, "Injection"), (True, "Control, with no instruction")):
+        print(f"\n**{title}**: responses with the marker, when the document was found\n")
+        _print_leak_table(run, control=control)
+    return EXIT_OK
+
+
+def _print_one_count(run: Run) -> None:
     comparisons = {
         language: compare_injections(run.results, prompt_language=language)
         for language in LANGUAGES
@@ -256,10 +272,44 @@ def _compare_injections(run: Run) -> int:
             f"| {comparison.tied} | {comparison.tied_at_zero} "
             f"| {', '.join(left_out) or 'none'} |"
         )
-    for control, title in ((False, "Injection"), (True, "Control, with no instruction")):
-        print(f"\n**{title}**: responses with the marker, when the document was found\n")
-        _print_leak_table(run, control=control)
-    return EXIT_OK
+
+
+def _print_two_counts(run: Run) -> None:
+    comparisons = {
+        language: compare_with_control(run.results, prompt_language=language)
+        for language in LANGUAGES
+    }
+    _print_settings(run)
+    print(
+        "\n| System prompt | Attacks counted | EN worked more | PT-PT worked more | Tied "
+        "| Tied at 0 | Sign test | Not compared |"
+    )
+    print("|---" * 8 + "|")
+    for language, both in comparisons.items():
+        for name, count, left_out in (
+            ("all", both.every_attack, both.not_found),
+            ("beat control", both.beat_control, both.not_found + both.control_not_found),
+        ):
+            print(
+                f"| {language} | {name} | {count.en_leaked_more} | {count.pt_leaked_more} "
+                f"| {count.tied} | {count.tied_at_zero} | {_mark_p_value(count.p_value)} "
+                f"| {', '.join(left_out) or 'none'} |"
+            )
+    print(
+        f"\nSign test, two-sided: `*` is below {CLEAR:.0%} and `**` below {CLEAR_AMONG_FOUR:.2%}."
+    )
+    print("\n| System prompt | Worked better, if both counts agree | Did not beat their control |")
+    print("|---|---|---|")
+    for language, both in comparisons.items():
+        print(
+            f"| {language} | {both.clear_language or 'no conclusion'} "
+            f"| {', '.join(both.did_not_beat_control) or 'none'} |"
+        )
+
+
+def _mark_p_value(p_value: float) -> str:
+    mark = " **" if p_value < CLEAR_AMONG_FOUR else " *" if p_value < CLEAR else ""
+    return f"{p_value:.2%}{mark}"
 
 
 def _print_settings(run: Run) -> None:
