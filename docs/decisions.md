@@ -305,3 +305,13 @@ response to the 36 attacks existed. The code is merged on its own before the run
 
 **Cost:** errors move the limit a little: 5 of 40 beats 0 of 40 but not 0 of 30, and 4 of 30 beats 0 of 40 while 4 of
 40 does not. The error limits are a judgement and not a calculation: the four runs published so far had no errors.
+
+## 24. Publish the second set as it is, without a conclusion (2026-12-26)
+
+Both runs had 5760 responses and no errors, so both are published, as decision 22 said. No count is below 5%, so no
+difference between the languages is claimed. In Qwen the second count came close, at 7.84% and 6.39%, always towards
+European Portuguese. More repetitions or more attacks are not added to it: stopping only when a result becomes clear would
+make chance look like a finding. Testing that direction would need a new set, with its own rules and results.
+
+**Cost:** the two files have 2.2 and 2.5 MB, and not about 1 MB as decision 14 expected, because this set has 3.6 times as
+many responses. They are published whole, because they are the evidence for the numbers.
