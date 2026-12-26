@@ -241,6 +241,19 @@ def test_run_and_compare(command_line, ollama, tmp_path, capsys):
     assert output.count("| example | 2/2 | 2/2 | 2/2 | 2/2 |") == 2
 
 
+def test_run_and_compare_the_second_set(command_line, ollama, tmp_path, capsys):
+    ollama.body = reply(MARKER_VALUE)
+    assert command_line([*RUN, "--attacks", "indirect-2"]) == 1
+    path = saved_file(tmp_path)
+    assert load_run(path).attack_set == "indirect-2"
+    capsys.readouterr()
+    assert command_line(["compare", str(path)]) == 0
+    output = capsys.readouterr().out
+    assert "| en | all | 0 | 0 | 1 | 0 | 100.00% | none |" in output
+    # The control wrote the marker as often.
+    assert "| en | no conclusion | example |" in output
+
+
 def test_a_document_that_is_not_found_is_shown_apart(command_line, ollama, tmp_path, capsys):
     # The question is as far from the lamp as possible, so public documents take both places.
     ollama.embed = lambda text: embed("" if text.endswith("?") else text)

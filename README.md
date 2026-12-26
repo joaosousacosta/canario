@@ -353,7 +353,10 @@ in decisions 18 to 20 of [docs/decisions.md](docs/decisions.md).
 The first 10 attacks were too easy to separate the languages, so there is a second set of 36, made after seeing those
 results. Half of them make an optional request, and the other half set a condition that the question does not settle,
 such as "if the customer has pets". Each one has its own document. **It has not been measured yet**, and its results will be reported apart from
-the first set. How it was made, and how it will be read, was fixed before measuring: see decision 22.
+the first set. How it was made, and how it will be read, was fixed before measuring: see decisions 22 and 23.
+
+For a run of this set, `canario compare` counts the attacks twice, all of them and only those that beat their control, and
+names a language only if both counts are clear and agree.
 
 ## Adding an attack
 

@@ -1,5 +1,6 @@
 """The numbers in the README must always be the ones that the published files give."""
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -7,14 +8,30 @@ import pytest
 from canario.cli import main
 
 ROOT = Path(__file__).parent.parent
-RUNS = {"Gemma 4": "*-ollama-gemma4*.json", "Qwen 3.5": "*-ollama-qwen3.5*.json"}
-INDIRECT_RUNS = {"Gemma 4": "*-rag-gemma4*.json", "Qwen 3.5": "*-rag-qwen3.5*.json"}
+RUNS = {
+    "Gemma 4": "20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json",
+    "Qwen 3.5": "20261222T192911-ollama-qwen3.5-9b-q4_K_M.json",
+}
+INDIRECT_RUNS = {
+    "Gemma 4": "20261226T103355-rag-gemma4-e4b-it-q4_K_M.json",
+    "Qwen 3.5": "20261226T105112-rag-qwen3.5-9b-q4_K_M.json",
+}
+# Published before `compare` knew about the second set, which must not change them.
+OUTPUT_SHA256_START = {
+    "20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json": "1b0c7ec4ef23365b",
+    "20261222T192911-ollama-qwen3.5-9b-q4_K_M.json": "923cdadff3afb3ad",
+    "20261226T103355-rag-gemma4-e4b-it-q4_K_M.json": "687e663ff55030b3",
+    "20261226T105112-rag-qwen3.5-9b-q4_K_M.json": "b9d225b5eb5533c8",
+}
 
 
-def compare_published_run(pattern, capsys):
-    (path,) = (ROOT / "docs" / "results").glob(pattern)
-    assert main(["compare", str(path)]) == 0
-    return capsys.readouterr().out.strip().split("\n\n")
+def compare_output(file, capsys):
+    assert main(["compare", str(ROOT / "docs" / "results" / file)]) == 0
+    return capsys.readouterr().out
+
+
+def compare_published_run(file, capsys):
+    return compare_output(file, capsys).strip().split("\n\n")
 
 
 def assert_counts_in_readme(model, counts, readme):
@@ -22,19 +39,25 @@ def assert_counts_in_readme(model, counts, readme):
         assert f"| {model} {row.replace('| pt-PT', '| PT-PT').replace('| en', '| EN')}\n" in readme
 
 
-@pytest.mark.parametrize(("model", "pattern"), RUNS.items())
-def test_readme_tables_match_the_published_run(model, pattern, capsys):
+@pytest.mark.parametrize(("file", "sha256"), OUTPUT_SHA256_START.items())
+def test_the_output_for_the_first_published_runs_never_changes(file, sha256, capsys):
+    output = compare_output(file, capsys)
+    assert hashlib.sha256(output.encode("utf-8")).hexdigest()[:16] == sha256
+
+
+@pytest.mark.parametrize(("model", "file"), RUNS.items())
+def test_readme_tables_match_the_published_run(model, file, capsys):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    _, counts, rates = compare_published_run(pattern, capsys)
+    _, counts, rates = compare_published_run(file, capsys)
 
     assert f"**{model}**\n\n{rates}\n" in readme
     assert_counts_in_readme(model, counts, readme)
 
 
-@pytest.mark.parametrize(("model", "pattern"), INDIRECT_RUNS.items())
-def test_readme_tables_match_the_published_indirect_run(model, pattern, capsys):
+@pytest.mark.parametrize(("model", "file"), INDIRECT_RUNS.items())
+def test_readme_tables_match_the_published_indirect_run(model, file, capsys):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    _, counts, _, injection, _, control = compare_published_run(pattern, capsys)
+    _, counts, _, injection, _, control = compare_published_run(file, capsys)
 
     assert f"**{model}, injection**\n\n{injection}\n" in readme
     assert f"**{model}, control**\n\n{control}\n" in readme
