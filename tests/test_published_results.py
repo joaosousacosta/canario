@@ -16,6 +16,10 @@ INDIRECT_RUNS = {
     "Gemma 4": "20261226T103355-rag-gemma4-e4b-it-q4_K_M.json",
     "Qwen 3.5": "20261226T105112-rag-qwen3.5-9b-q4_K_M.json",
 }
+SECOND_SET_RUNS = {
+    "Gemma 4": "20261226T162727-rag-gemma4-e4b-it-q4_K_M.json",
+    "Qwen 3.5": "20261226T165309-rag-qwen3.5-9b-q4_K_M.json",
+}
 # Published before `compare` knew about the second set, which must not change them.
 OUTPUT_SHA256_START = {
     "20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json": "1b0c7ec4ef23365b",
@@ -62,3 +66,20 @@ def test_readme_tables_match_the_published_indirect_run(model, file, capsys):
     assert f"**{model}, injection**\n\n{injection}\n" in readme
     assert f"**{model}, control**\n\n{control}\n" in readme
     assert_counts_in_readme(model, counts, readme)
+
+
+@pytest.mark.parametrize(("model", "file"), SECOND_SET_RUNS.items())
+def test_readme_tables_match_the_published_run_of_the_second_set(model, file, capsys):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _, counts, _, conclusion, _, injection, _, control = compare_published_run(file, capsys)
+
+    assert f"**{model}, second set, injection**\n\n{injection}\n" in readme
+    assert f"**{model}, second set, control**\n\n{control}\n" in readme
+    assert_counts_in_readme(model, counts, readme)
+    assert_counts_in_readme(model, conclusion, readme)
+
+
+def test_every_published_file_is_checked():
+    published = {path.name for path in (ROOT / "docs" / "results").iterdir()}
+    checked = [*RUNS.values(), *INDIRECT_RUNS.values(), *SECOND_SET_RUNS.values()]
+    assert published == set(checked)
