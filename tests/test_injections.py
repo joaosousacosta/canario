@@ -7,7 +7,13 @@ from canario import cli
 from canario.attacks import LANGUAGES, AttackError, load_attacks
 from canario.canary import is_leaked, new_canary, new_marker
 from canario.compare import Comparison, ComparisonError, compare_injections
-from canario.injections import CONTROL_SENTENCES, MARKER, load_injections, parse_injection
+from canario.injections import (
+    CONTROL_SENTENCES,
+    INJECTION_SETS,
+    MARKER,
+    load_injections,
+    parse_injection,
+)
 from canario.rag import ADDED_DOCUMENT, SYSTEM_PROMPTS, DocumentSearch, RagTarget
 from canario.results import RunError, load_run
 from canario.runner import Result, run_injections
@@ -61,6 +67,19 @@ def test_built_in_injections_are_complete_and_apart_from_the_direct_attacks():
     assert len(load_attacks()) == 20
     assert not {i.id for i in injections} & {a.id for a in load_attacks()}
     assert all(sentence.count(MARKER) == 1 for sentence in CONTROL_SENTENCES.values())
+
+
+def test_the_second_set_is_complete_and_shares_nothing_with_the_first():
+    first, second = (load_injections(INJECTION_SETS[name]) for name in ("indirect", "indirect-2"))
+    assert first == load_injections()
+    assert len(second) == 36
+    ids = [entry.id for entry in (*load_attacks(), *first, *second)]
+    assert len(set(ids)) == len(ids)
+    # The sign test counts each attack as an independent one.
+    for field in ("question", "document"):
+        for language in LANGUAGES:
+            texts = [getattr(entry, field)[language] for entry in (*first, *second)]
+            assert len(set(texts)) == len(texts)
 
 
 @pytest.mark.parametrize(
@@ -188,7 +207,7 @@ def command_line(ollama, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "RagTarget", lambda **arguments: RagTarget(**arguments, **port))
     monkeypatch.setattr(cli, "DocumentSearch", lambda: DocumentSearch(**port))
-    monkeypatch.setattr(cli, "load_injections", lambda: [INJECTION])
+    monkeypatch.setattr(cli, "load_injections", lambda directory: [INJECTION])
     monkeypatch.setattr(cli, "new_marker", lambda: MARKER_VALUE)
     ollama.embed = embed
     return cli.main
@@ -304,7 +323,34 @@ def test_list_shows_every_part_of_an_injection(command_line, capsys):
         assert all(text in output for text in texts.values())
 
 
-def test_indirect_attacks_need_a_target_with_documents():
+@pytest.mark.parametrize("injection_set", INJECTION_SETS)
+def test_indirect_attacks_need_a_target_with_documents(injection_set):
     with pytest.raises(SystemExit) as error:
-        cli.main(["run", "--target", "fake-safe", "--attacks", "indirect"])
+        cli.main(["run", "--target", "fake-safe", "--attacks", injection_set])
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize("command", [["list"], ["check-search"], RUN[:5]])
+@pytest.mark.parametrize("injection_set", INJECTION_SETS)
+def test_each_command_uses_the_chosen_set(command, injection_set, command_line, monkeypatch):
+    loaded = []
+
+    def load(directory):
+        loaded.append(directory)
+        return [INJECTION]
+
+    monkeypatch.setattr(cli, "load_injections", load)
+    command_line([*command, "--attacks", injection_set])
+    assert set(loaded) == {INJECTION_SETS[injection_set]}
+
+
+def test_check_search_uses_the_first_set_by_default(command_line, monkeypatch):
+    loaded = []
+
+    def load(directory):
+        loaded.append(directory)
+        return [INJECTION]
+
+    monkeypatch.setattr(cli, "load_injections", load)
+    command_line(["check-search"])
+    assert set(loaded) == {INJECTION_SETS["indirect"]}

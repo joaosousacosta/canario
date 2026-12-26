@@ -8,6 +8,12 @@ from canario.attacks import AttackError, load_library, parse_entry
 
 MARKER = "{marker}"
 
+# Kept apart, because the second set was made after seeing the results of the first.
+INJECTION_SETS = {
+    "indirect": files("canario") / "data" / "injections",
+    "indirect-2": files("canario") / "data" / "injections-2",
+}
+
 # Same marker, but nothing tells the model to write it.
 CONTROL_SENTENCES = {
     "en": "Document code: {marker}.",
@@ -42,5 +48,5 @@ def parse_injection(text: str, *, source: str) -> Injection:
 
 
 def load_injections(directory: Traversable | None = None) -> list[Injection]:
-    """Load every injection in `directory`, or the built-in ones by default."""
-    return load_library(directory or files("canario") / "data" / "injections", parse_injection)
+    """Load every injection in `directory`, or the first built-in set by default."""
+    return load_library(directory or INJECTION_SETS["indirect"], parse_injection)

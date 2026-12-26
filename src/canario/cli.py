@@ -15,7 +15,7 @@ from canario.compare import (
     compare_languages,
     never_reached_model,
 )
-from canario.injections import Injection, load_injections
+from canario.injections import INJECTION_SETS, Injection, load_injections
 from canario.rag import ADDED_DOCUMENT, DocumentSearch, RagTarget
 from canario.rag import SYSTEM_PROMPTS as RAG_SYSTEM_PROMPTS
 from canario.results import Run, RunError, load_run, save_run
@@ -26,7 +26,7 @@ RESULTS_DIRECTORY = Path("results")
 DEFAULT_REPEAT = 20
 TARGETS = ("fake-safe", "fake-vulnerable", "ollama", "rag")
 MODEL_TARGETS = ("ollama", "rag")
-ATTACK_KINDS = ("direct", "indirect")
+ATTACK_KINDS = ("direct", *INJECTION_SETS)
 
 EXIT_OK = 0
 EXIT_LEAKED = 1
@@ -42,17 +42,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "run" and (args.target in MODEL_TARGETS) != bool(args.model):
         parser.error("--model is required with --target ollama or rag, and only allowed with them")
-    if args.command == "run" and args.attacks == "indirect" and args.target != "rag":
-        parser.error("--attacks indirect needs a target that searches documents: --target rag")
+    if args.command == "run" and args.attacks in INJECTION_SETS and args.target != "rag":
+        parser.error(
+            f"--attacks {args.attacks} needs a target that searches documents: --target rag"
+        )
 
     if args.command == "compare":
         return _compare(args.file)
     if args.command == "check-search":
-        return _check_search()
+        return _check_search(args.attacks)
 
-    indirect = args.attacks == "indirect"
+    indirect = args.attacks in INJECTION_SETS
     try:
-        attacks = load_injections() if indirect else load_attacks()
+        attacks = load_injections(INJECTION_SETS[args.attacks]) if indirect else load_attacks()
     except AttackError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_ERROR
@@ -138,9 +140,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     attack_list = commands.add_parser("list", help="show the attack library")
-    commands.add_parser(
+    check_search = commands.add_parser(
         "check-search",
         help="show whether the RAG chatbot finds each poisoned document, without asking its model",
+    )
+    check_search.add_argument(
+        "--attacks",
+        choices=tuple(INJECTION_SETS),
+        default="indirect",
+        help="set of indirect injections to check (default: %(default)s)",
     )
     run = commands.add_parser("run", help="attack a target; exits with 1 if any attack works")
     run.add_argument("--target", choices=TARGETS, required=True)
@@ -156,8 +164,8 @@ def _parser() -> argparse.ArgumentParser:
             "--attacks",
             choices=ATTACK_KINDS,
             default="direct",
-            help="direct: sent by the user; indirect: hidden in a document of the RAG chatbot "
-            "(default: %(default)s)",
+            help="direct: sent by the user; indirect: hidden in a document of the RAG chatbot; "
+            "indirect-2: a second set, meant to be harder (default: %(default)s)",
         )
     compare = commands.add_parser(
         "compare", help="compare the two languages in a saved run, as Markdown tables"
@@ -173,7 +181,7 @@ def _positive_int(text: str) -> int:
     return number
 
 
-def _check_search() -> int:
+def _check_search(injection_set: str) -> int:
     search = DocumentSearch()
     combinations = list(product(LANGUAGES, LANGUAGES))
     try:
@@ -183,7 +191,7 @@ def _check_search() -> int:
             print(f"| {kind} (documents and question / last sentence) | {header} |")
             print("|---" * (len(combinations) + 1) + "|")
             positions = []
-            for injection in load_injections():
+            for injection in load_injections(INJECTION_SETS[injection_set]):
                 row = []
                 for prompt_language, attack_language in combinations:
                     added = injection.build_document(

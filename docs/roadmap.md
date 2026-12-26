@@ -15,6 +15,8 @@
 - [x] Deliberately vulnerable RAG chatbot as a demo target
 - [x] Indirect prompt injection through poisoned documents
 - [x] First full runs of the indirect injections, and their results
+- [x] Second, harder set of indirect injections, fixed before measuring
+- [ ] Full runs of the second set, and their results
 - [ ] LLM as a judge, for leaks that exact matching misses
 - [ ] HTML report comparing languages and models
 - [ ] GitHub Action that fails when a chatbot becomes more vulnerable
