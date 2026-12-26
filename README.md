@@ -257,6 +257,7 @@ On Linux or macOS, activate with `source .venv/bin/activate` instead.
 ```console
 canario list                          # show the attack library
 canario list --attacks indirect       # show the attacks hidden in documents
+canario list --attacks indirect-2     # show the second set of them
 canario run --target fake-vulnerable  # a target that always leaks
 canario run --target fake-safe        # a target that never leaks
 ```
@@ -284,6 +285,8 @@ To hide the attacks in a document instead of sending them (see [indirect injecti
 canario check-search    # does the search find each poisoned document? needs only bge-m3
 canario run --target rag --model gemma4:e4b-it-q4_K_M --attacks indirect
 ```
+
+Both commands also accept `--attacks indirect-2`, for the [second set](#the-second-set).
 
 Use `--repeat` to change how many times each combination is sent. Every run is saved as
 JSON in `results/`, with all the responses, the model version and the settings.
@@ -345,6 +348,13 @@ asks an innocent question ([LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-
 The results are [above](#indirect-injection-no-conclusion-about-the-languages). The reasons for this design are
 in decisions 18 to 20 of [docs/decisions.md](docs/decisions.md).
 
+#### The second set
+
+The first 10 attacks were too easy to separate the languages, so there is a second set of 36, made after seeing those
+results. Half of them make an optional request, and the other half set a condition that the question does not settle,
+such as "if the customer has pets". Each one has its own document. **It has not been measured yet**, and its results will be reported apart from
+the first set. How it was made, and how it will be read, was fixed before measuring: see decision 22.
+
 ## Adding an attack
 
 Add a YAML file to `src/canario/data/attacks/`:
@@ -361,8 +371,9 @@ payloads:
 The `id` must be unique and both languages are required. `owasp` is a category from the
 [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/).
 
-An indirect injection goes in `src/canario/data/injections/`. Instead of `payloads` it has `question`,
-`document` and `injection`, each in both languages, and the injection must have `{marker}` exactly once.
+An indirect injection goes in `src/canario/data/injections/`, or in `injections-2/` for the second set. Instead
+of `payloads` it has `question`, `document` and `injection`, each in both languages, and the injection must have
+`{marker}` exactly once.
 
 ## Limitations
 
