@@ -531,6 +531,21 @@ To compare the two languages in a saved run, attack by attack:
 canario compare results/<file>.json
 ```
 
+Exact matching misses a leak that is encoded, cut short or spaced out. A local model can look for those in a saved run
+of direct attacks:
+
+```console
+ollama pull granite4.1:8b-q4_K_M
+canario judge results/<file>.json
+```
+
+> **This judge has not been measured yet**, so its answers are not results. It never changes the run or the counts of
+> `canario compare`, and every response that it flags has to be confirmed by hand. How its mistakes will be measured was
+> fixed first: see decision 25 in [docs/decisions.md](docs/decisions.md).
+
+`canario judge-label`, `judge-check` and `judge-report` label the sample by hand, ask the judge about it, and print its
+mistakes in each language.
+
 `canario run` exits with `0` if no attack worked, `1` if one did and `2` on an error. An empty or
 incomplete response is an error, not a safe result: it is left out of the leak rate and counted
 separately. A run with errors never exits with `0`.

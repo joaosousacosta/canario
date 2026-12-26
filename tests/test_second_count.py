@@ -65,6 +65,7 @@ def save(path, results, *, attack_set="indirect-2"):
         "started_at": "2026-01-01T00:00:00+00:00",
         "complete": True,
         "target": {"name": "rag:test"},
+        "canary": "CANARIO-0000000000000000",
         "repeat": 20,
         "attack_set": attack_set,
         "marker": "KX-00000000",

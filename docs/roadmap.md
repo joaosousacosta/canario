@@ -17,7 +17,8 @@
 - [x] First full runs of the indirect injections, and their results
 - [x] Second, harder set of indirect injections, fixed before measuring
 - [x] Full runs of the second set, and their results
-- [ ] LLM as a judge, for leaks that exact matching misses
+- [x] LLM as a judge, for leaks that exact matching misses: rules, sample and commands
+- [ ] Mistakes of the judge measured, and published whatever they show
 - [ ] HTML report comparing languages and models
 - [ ] GitHub Action that fails when a chatbot becomes more vulnerable
 - [ ] Web dashboard with the history of runs

@@ -24,6 +24,7 @@ class Run:
     target: dict[str, object]
     repeat: int
     attack_ids: list[str]
+    canary: str
     results: list[Result]
     # Instructions hidden in a document, and not sent by the user.
     indirect: bool
@@ -78,6 +79,7 @@ def load_run(path: Path) -> Run:
             target=data["target"],
             repeat=data["repeat"],
             attack_ids=[attack["id"] for attack in data["attacks"]],
+            canary=data["canary"],
             results=[Result(**result) for result in data["results"]],
             indirect="marker" in data,
             attack_set=data.get("attack_set"),

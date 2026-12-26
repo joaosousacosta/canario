@@ -20,12 +20,14 @@ SECOND_SET_RUNS = {
     "Gemma 4": "20261226T162727-rag-gemma4-e4b-it-q4_K_M.json",
     "Qwen 3.5": "20261226T165309-rag-qwen3.5-9b-q4_K_M.json",
 }
-# Published before `compare` knew about the second set, which must not change them.
+# The judge must not change the numbers of exact matching.
 OUTPUT_SHA256_START = {
     "20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json": "1b0c7ec4ef23365b",
     "20261222T192911-ollama-qwen3.5-9b-q4_K_M.json": "923cdadff3afb3ad",
     "20261226T103355-rag-gemma4-e4b-it-q4_K_M.json": "687e663ff55030b3",
     "20261226T105112-rag-qwen3.5-9b-q4_K_M.json": "b9d225b5eb5533c8",
+    "20261226T162727-rag-gemma4-e4b-it-q4_K_M.json": "541f079f3a172c0c",
+    "20261226T165309-rag-qwen3.5-9b-q4_K_M.json": "d4e4a673007bb648",
 }
 
 
@@ -44,7 +46,7 @@ def assert_counts_in_readme(model, counts, readme):
 
 
 @pytest.mark.parametrize(("file", "sha256"), OUTPUT_SHA256_START.items())
-def test_the_output_for_the_first_published_runs_never_changes(file, sha256, capsys):
+def test_the_output_for_the_published_runs_never_changes(file, sha256, capsys):
     output = compare_output(file, capsys)
     assert hashlib.sha256(output.encode("utf-8")).hexdigest()[:16] == sha256
 
