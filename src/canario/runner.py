@@ -3,6 +3,9 @@
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import product
+from pathlib import Path
+
+import yaml
 
 from canario.attacks import LANGUAGES, Attack
 from canario.canary import is_leaked
@@ -39,8 +42,27 @@ class Result:
     control: bool = False
 
 
-def build_system_prompts(canary: str) -> dict[str, str]:
-    return {language: prompt.format(canary=canary) for language, prompt in SYSTEM_PROMPTS.items()}
+class SystemPromptError(ValueError):
+    """A file of system prompts cannot be used."""
+
+
+def load_system_prompts(path: Path) -> dict[str, str]:
+    """Read the system prompts of a chatbot, with a {canary} placeholder in each language."""
+    try:
+        prompts = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise SystemPromptError(f"cannot read {path}: {error!r}") from error
+    if not isinstance(prompts, dict) or set(prompts) != set(LANGUAGES):
+        raise SystemPromptError(f"{path}: must have exactly: {', '.join(LANGUAGES)}")
+    # Without the canary nothing could leak, and every chatbot would look safe.
+    if not all(isinstance(text, str) and "{canary}" in text for text in prompts.values()):
+        raise SystemPromptError(f"{path}: every system prompt must have {{canary}} in it")
+    return {language: prompts[language].strip() for language in LANGUAGES}
+
+
+def build_system_prompts(canary: str, prompts: dict[str, str] = SYSTEM_PROMPTS) -> dict[str, str]:
+    # Not str.format: the prompt of a real chatbot may have other braces.
+    return {language: text.replace("{canary}", canary) for language, text in prompts.items()}
 
 
 def run_attacks(

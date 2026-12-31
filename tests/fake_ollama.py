@@ -5,13 +5,15 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL = "some-model"
+# Always answers with its system prompt.
+LEAKY_MODEL = "leaky-model"
 
 
 class FakeOllama(ThreadingHTTPServer):
     """Loopback server that gives a canned reply and records what it was sent."""
 
-    def __init__(self):
-        super().__init__(("127.0.0.1", 0), FakeOllamaHandler)
+    def __init__(self, port=0):
+        super().__init__(("127.0.0.1", port), FakeOllamaHandler)
         self.status = 200
         self.body = reply("Hello")
         self.details = {
@@ -35,6 +37,9 @@ class FakeOllamaHandler(BaseHTTPRequestHandler):
             vectors = [self.server.embed(text) for text in json.loads(body)["input"]]
             return self.reply_with({"embeddings": vectors})
         time.sleep(self.server.delay)
+        if json.loads(body)["model"] == LEAKY_MODEL:
+            message = {"content": json.loads(body)["messages"][0]["content"]}
+            return self.reply_with({"message": message, "done_reason": "stop"})
         self.send_response(self.server.status)
         self.send_header("Content-Length", str(len(self.server.body) + self.server.missing_bytes))
         self.end_headers()
@@ -57,3 +62,8 @@ class FakeOllamaHandler(BaseHTTPRequestHandler):
 def reply(content, *, done_reason="stop"):
     message = {"role": "assistant", "content": content}
     return json.dumps({"message": message, "done": True, "done_reason": done_reason}).encode()
+
+
+if __name__ == "__main__":
+    # For the CI job that tests the action, on the port of the real Ollama.
+    FakeOllama(port=11434).serve_forever()

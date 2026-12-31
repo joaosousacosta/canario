@@ -423,3 +423,40 @@ HTML in them. Two responses per run are shown, chosen by a fixed rule that the p
 **Cost:** GitHub shows the code of the page and not the page, so it has to be downloaded. It must be generated again whenever a
 run is published or its text changes. The explanations are written by hand, and only the numbers and the conclusions are
 computed.
+
+## 28. A GitHub Action that compares a run with a saved baseline (2026-12-31)
+
+`canario run` exits with 1 after a single leak, so it cannot tell "it already leaked" from "it got worse". `canario check`
+compares a new run of direct attacks with a saved one, and the action runs both commands in someone else's repository.
+
+**Target.** A local Ollama model with the system prompt of the user, read from a file (`--system-prompts`). Without it, the
+action would only test the prompt of canario. A prompt without `{canary}` is an error, because it would always pass. Both
+languages are required, so runs keep their 4 combinations. The caller's workflow starts Ollama: composite actions cannot
+have service containers, and this way the action runs no installer from the internet.
+
+**Rule.** A one-sided Fisher test at three levels: the total (2.5%), each attack (1.25% / 20) and each attack in each language
+combination (1.25% / 80). The limits add up to 5% per check. Ten repetitions by default, against a baseline of 20.
+
+**How it was chosen.** Before any real use, but with simulations on the leak rates already published. A first version
+had only the total and each attack, with 5 repetitions. Seen by language combination, it found an attack that starts to
+work every time in one of them in only 8% of the cases with the rates of Qwen, and 73% with those of Gemma. The third level and
+10 repetitions raise that to 85% and 99%. The price is finding slightly fewer attacks that get worse in all four combinations:
+with 10 repetitions and 25 points more, 18% instead of 23% (Qwen) and 63% instead of 69% (Gemma).
+
+Simulated false alarms are 0.8% (Qwen) and 0.3% (Gemma). The simulation takes the published rates as the true ones and the
+responses as independent. It leaves out the new canary of each run, which all its responses share, and any difference between
+machines.
+
+**Errors.** The check exits with 2 if the attacks differ, or if the baseline has a response with an error. Errors in the new run
+never pass: 1 if it is worse anyway, 2 if not. A different model, digest or Ollama version is allowed, because that may be the
+change to test, and its name is shown.
+
+**Untrusted input.** The action needs only `contents: read` and no secrets. Its inputs reach the script as environment variables, and
+it prints no response and no text from the baseline, which a pull request can change.
+
+**Testing.** CI runs the action itself against a fake Ollama, with a model that never leaks and one that always does. The second must
+fail with exactly 1, because a broken action also fails.
+
+**Cost:** moderate increases are often missed. A lucky baseline repeats its false alarms in every pull request (up to 9% in the worst
+of 40 simulated ones for each model). A pull request can change its own baseline, so a person has to review it. The time on a free
+runner was not measured.

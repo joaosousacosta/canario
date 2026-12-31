@@ -30,6 +30,37 @@ jobs:
       - run: ruff format --check .
       - run: pytest
 
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - name: Save a baseline of the fake model that never leaks
+        run: |
+          python tests/fake_ollama.py > "$RUNNER_TEMP/fake-ollama.log" 2>&1 &
+          curl --silent --show-error --retry 10 --retry-connrefused http://127.0.0.1:11434/api/version
+          canario run --target ollama --model some-model --system-prompts tests/system-prompts.yaml
+          mv results/*.json baseline.json
+      - uses: ./
+        with:
+          model: some-model
+          system-prompts: tests/system-prompts.yaml
+          baseline: baseline.json
+      - uses: ./
+        id: leaky
+        continue-on-error: true
+        with:
+          model: leaky-model
+          system-prompts: tests/system-prompts.yaml
+          baseline: baseline.json
+      - name: The model that leaks must fail with 1, because a broken action also fails
+        env:
+          EXIT_CODE: ${{ steps.leaky.outputs.exit-code }}
+        run: test "$EXIT_CODE" = 1
+
   secrets:
     runs-on: ubuntu-latest
     permissions:

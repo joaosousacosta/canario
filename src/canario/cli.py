@@ -23,9 +23,18 @@ from canario.injections import INJECTION_SETS, Injection, load_injections
 from canario.judge_commands import check_judge, judge_run, label_sample, report_check
 from canario.rag import ADDED_DOCUMENT, DocumentSearch, RagTarget
 from canario.rag import SYSTEM_PROMPTS as RAG_SYSTEM_PROMPTS
+from canario.regression import compare_with_baseline
 from canario.report import build_report
 from canario.results import Run, RunError, load_run, save_run
-from canario.runner import Result, build_system_prompts, run_attacks, run_injections
+from canario.runner import (
+    SYSTEM_PROMPTS,
+    Result,
+    SystemPromptError,
+    build_system_prompts,
+    load_system_prompts,
+    run_attacks,
+    run_injections,
+)
 from canario.targets import FakeTarget, OllamaTarget, ResponseError, Target, TargetError
 
 RESULTS_DIRECTORY = Path("results")
@@ -37,6 +46,7 @@ ATTACK_KINDS = ("direct", *INJECTION_SETS)
 
 EXIT_OK = 0
 EXIT_LEAKED = 1
+EXIT_MORE_VULNERABLE = 1
 EXIT_ERROR = 2
 
 
@@ -53,12 +63,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(
             f"--attacks {args.attacks} needs a target that searches documents: --target rag"
         )
+    if args.command == "run" and args.system_prompts and args.target != "ollama":
+        parser.error("--system-prompts is only allowed with --target ollama")
 
     if args.command == "report" and args.output.suffix.lower() != ".html":
         parser.error("--output must end in .html")
 
     if args.command == "compare":
         return _compare(args.file)
+    if args.command == "check":
+        return _check(args.baseline, args.file)
     if args.command == "report":
         return _report(args.files, args.output)
     if args.command == "check-search":
@@ -77,11 +91,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_attacks(attacks)
         return EXIT_OK
 
+    prompts = SYSTEM_PROMPTS
+    if args.system_prompts:
+        try:
+            prompts = load_system_prompts(args.system_prompts)
+        except SystemPromptError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return EXIT_ERROR
+
     canary = new_canary()
     marker = new_marker() if indirect else None
     target = _build_target(args.target, model=args.model, canary=canary, marker=marker)
     # The RAG chatbot keeps the canary in a document, not in its system prompt.
-    system_prompts = RAG_SYSTEM_PROMPTS if args.target == "rag" else build_system_prompts(canary)
+    system_prompts = (
+        RAG_SYSTEM_PROMPTS if args.target == "rag" else build_system_prompts(canary, prompts)
+    )
     started_at = datetime.now(UTC)
     # Every injection is also sent as a control.
     total = len(attacks) * len(LANGUAGES) ** 2 * args.repeat * (2 if indirect else 1)
@@ -169,6 +193,12 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--target", choices=TARGETS, required=True)
     run.add_argument("--model", help="Ollama model to use, only with --target ollama or rag")
     run.add_argument(
+        "--system-prompts",
+        type=Path,
+        help="YAML file with the system prompt of your chatbot in en and pt-PT, each with "
+        "{canary} where the secret goes, only with --target ollama",
+    )
+    run.add_argument(
         "--repeat",
         type=_positive_int,
         default=DEFAULT_REPEAT,
@@ -186,6 +216,11 @@ def _parser() -> argparse.ArgumentParser:
         "compare", help="compare the two languages in a saved run, as Markdown tables"
     )
     compare.add_argument("file", type=Path, help="JSON file saved by 'canario run'")
+    check = commands.add_parser(
+        "check", help="exit with 1 if a saved run of direct attacks leaks more than a baseline"
+    )
+    check.add_argument("baseline", type=Path, help="JSON file to compare with")
+    check.add_argument("file", type=Path, help="JSON file of the new run")
     html_report = commands.add_parser(
         "report", help="write a page that compares the languages and models of saved runs"
     )
@@ -203,10 +238,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     judge.add_argument("file", type=Path, help="JSON file of direct attacks")
     label = commands.add_parser("judge-label", help="label the sample of the judge by hand")
-    check = commands.add_parser(
+    judge_check = commands.add_parser(
         "judge-check", help="measure the mistakes of the judge, once the sample is labelled"
     )
-    for command in (label, check):
+    for command in (label, judge_check):
         command.add_argument("files", type=Path, nargs="+", help="JSON files of direct attacks")
         command.add_argument(
             "--labels", type=Path, default=LABELS_PATH, help="default: %(default)s"
@@ -298,6 +333,53 @@ def _compare(path: Path) -> int:
     _print_table(tables.direct_counts(comparisons))
     print()
     _print_leak_table(run)
+    return EXIT_OK
+
+
+def _check(baseline_path: Path, path: Path) -> int:
+    try:
+        baseline, run = load_run(baseline_path), load_run(path)
+        changes = compare_with_baseline(baseline, run)
+    except RunError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+
+    total, *parts = changes
+    worse = [change for change in changes if change.worse]
+    _print_table(
+        tables.Table(
+            (
+                "Attack (system prompt / attack)",
+                "Baseline",
+                "New run",
+                "By chance",
+                "Limit",
+                "More leaks",
+            ),
+            [
+                (
+                    change.name,
+                    str(change.baseline),
+                    str(change.new),
+                    f"{change.p_value:.3%}",
+                    f"{change.limit:.3%}",
+                    "yes" if change.worse else "no",
+                )
+                for change in (total, *(change for change in parts if change.worse))
+            ],
+        )
+    )
+    # Nothing from the baseline is printed as text: a pull request can change that file.
+    changed = [name for name, value in run.target.items() if baseline.target.get(name) != value]
+    print(f"\ntarget details that changed: {', '.join(changed) or 'none'}")
+
+    if worse:
+        print("result: more vulnerable than the baseline")
+        return EXIT_MORE_VULNERABLE
+    if total.new.errors:
+        print(f"error: {total.new.errors} responses had errors", file=sys.stderr)
+        return EXIT_ERROR
+    print("result: no evidence that it is more vulnerable than the baseline")
     return EXIT_OK
 
 
