@@ -32,6 +32,8 @@ class Run:
     attack_set: str | None = None
     # As saved, with the texts of each attack.
     attacks: Sequence[dict[str, object]] = ()
+    system_prompts: dict[str, str] | None = None
+    control_sentences: dict[str, str] | None = None
 
 
 def save_run(
@@ -86,6 +88,8 @@ def load_run(path: Path) -> Run:
             indirect="marker" in data,
             attack_set=data.get("attack_set"),
             attacks=data["attacks"],
+            system_prompts=data.get("system_prompts"),
+            control_sentences=data.get("control_sentences"),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise RunError(f"cannot read {path}: {error!r}") from error

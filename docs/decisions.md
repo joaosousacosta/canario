@@ -519,3 +519,25 @@ say which one matters. Finding out needs a new test, with its own rules.
 
 **Cost:** the numbers are from one model, one pair of system prompts and four runners of a public repository. Only 22 of the 80 combinations leaked at all in the
 baseline, so the variation was seen in few attacks.
+
+## 31. The history of runs is a section of the report, not a dashboard (2026-12-31)
+
+The roadmap asked for a web dashboard with the history of runs. The nine published runs have seven different configurations, and
+only one has more than one run: the three of the action (decision 30), made on the same day with nothing changed. A chart over
+time would show a trend that does not exist, so `canario report` got one more section, and GitHub Pages serves the page.
+
+**What can be compared.** Rates are shown side by side only for runs with the same target details, attacks, system prompts and
+control sentences. This includes the digest of the model and the version of Ollama. The canary, the marker, the order of the
+parameters and the number of repetitions may differ, so rates are always shown with their total. A run that lacks one of these
+details is comparable with none. The other runs are listed without rates, because leaks and markers of different attacks in one
+column would invite a comparison.
+
+**The runs of the action.** They are given with `--history`, which only adds them to the list. They are not a result about the
+languages, so they never enter those counts, and only their totals are shown.
+
+**Hosting.** GitHub Pages publishes the `docs/` folder of `main`, with no workflow to maintain. `.nojekyll` makes it serve the files
+as they are.
+
+**Cost:** a new version of a model or of Ollama starts a new group, so the page does not show whether it changed the results:
+`canario check` does that for direct attacks. The machine is not saved in the files, so two comparable runs may come from different
+ones. Everything in `docs/` is on the website, and GitHub records the IP address of its visitors.

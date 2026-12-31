@@ -4,6 +4,7 @@ Everything in a saved run is untrusted, and the responses most of all. It only e
 through _text, which escapes it, and never in an attribute, a style or a link.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
@@ -23,6 +24,8 @@ from canario.results import Run, RunError
 from canario.runner import Result
 
 EXAMPLE_PROMPT_LANGUAGE = "en"
+MODEL_DETAILS = {"name", "digest", "parameters", "think", "ollama_version"}
+SEARCH_DETAILS = {"embedding_model", "embedding_digest", "documents_digest", "top_k"}
 SHADES = ("0%", "up to 25%", "up to 50%", "up to 75%", "up to 100%")
 
 
@@ -80,18 +83,21 @@ class Row:
         return f"{self.model}, {self.prompt_language.upper()} system prompt"
 
 
-def build_report(files: Sequence[tuple[str, Run]]) -> str:
-    """Build the page from the name of each file and its run."""
+def build_report(files: Sequence[tuple[str, Run]], history: Sequence[tuple[str, Run]] = ()) -> str:
+    """Build the page from the name of each file and its run.
+
+    The runs of `history` are only listed, and never enter the comparison of the languages.
+    """
     groups: dict[str, dict[str, tuple[str, Run]]] = {kind: {} for kind in KINDS}
     for file, run in files:
-        kind = _kind(run)
-        target = str(run.target["name"])
-        if not target.startswith(kind.target):
-            raise RunError(f"{file}: a report has no place for these attacks against {target}")
-        model = target.removeprefix(kind.target)
+        kind, model = _kind(run), _model(file, run)
         if model in groups[kind.id]:
             raise RunError(f"{file}: there is already a run of {model} with these attacks")
         groups[kind.id][model] = (file, run)
+    listed = [(_model(file, run), file, run) for file, run in (*files, *history)]
+    for position, (_, file, run) in enumerate(listed):
+        if any(run == other for _, _, other in listed[:position]):
+            raise RunError(f"{file}: the same run is there twice")
 
     sections, answers, answers_pt = [], [], []
     for kind_id, runs in groups.items():
@@ -108,10 +114,16 @@ def build_report(files: Sequence[tuple[str, Run]]) -> str:
         answers="\n".join(answers),
         answers_pt="\n".join(answers_pt),
         sections="\n".join(sections),
+        history=_history(listed),
         runs="\n".join(
-            _run_details(model, file, run)
-            for runs in groups.values()
-            for model, (file, run) in runs.items()
+            [
+                *(
+                    _run_details(model, file, run)
+                    for runs in groups.values()
+                    for model, (file, run) in runs.items()
+                ),
+                *(_run_details(*entry) for entry in listed[len(files) :]),
+            ]
         ),
     )
 
@@ -120,6 +132,13 @@ def _kind(run: Run) -> Kind:
     if not run.indirect:
         return KINDS["direct"]
     return KINDS["indirect-2" if run.attack_set == "indirect-2" else "indirect"]
+
+
+def _model(file: str, run: Run) -> str:
+    kind, target = _kind(run), str(run.target["name"])
+    if not target.startswith(kind.target):
+        raise RunError(f"{file}: a report has no place for these attacks against {target}")
+    return target.removeprefix(kind.target)
 
 
 def _section(kind: Kind, runs: dict[str, tuple[str, Run]]) -> tuple[str, str, str]:
@@ -421,6 +440,86 @@ def _choose_example(run: Run) -> list[Result] | None:
     return None
 
 
+def _history(listed: Sequence[tuple[str, str, Run]]) -> str:
+    """List every run, and show rates side by side only for those with equal settings."""
+    groups: dict[object, list[tuple[str, str, Run]]] = {}
+    keyed = []
+    for position, entry in enumerate(sorted(listed, key=lambda entry: str(entry[2].started_at))):
+        # A run without all of its settings is alone in its group.
+        key = _settings_key(entry[2]) or position
+        groups.setdefault(key, []).append(entry)
+        keyed.append((key, *entry))
+    rows = [
+        (
+            _started(run),
+            model,
+            _kind(run).title,
+            str(run.repeat),
+            str(run.target.get("ollama_version", "unknown")),
+            str(len(groups[key]) - 1 or "none"),
+            file,
+        )
+        for key, model, file, run in keyed
+    ]
+    headers = ("Started (UTC)", "Model", "Attacks", "Repetitions", "Ollama", "Comparable", "File")
+    comparable = "\n".join(_equal_runs(group) for group in groups.values() if len(group) > 1)
+    return f"""{_table(tables.Table(headers, rows))}
+{comparable or "<p>No two of these runs are comparable, so no rates are shown here.</p>"}"""
+
+
+def _settings_key(run: Run) -> str | None:
+    """Everything that has to be equal in two comparable runs, or None if some of it is missing."""
+    details = MODEL_DETAILS | (SEARCH_DETAILS if run.indirect else set())
+    known = all(run.target.get(name) is not None for name in details) and run.system_prompts
+    if not known or (run.indirect and not run.control_sentences):
+        return None
+    # Ollama does not always return the parameters, one per line, in the same order.
+    parameters = sorted(str(run.target["parameters"]).splitlines())
+    # The canary is new in every run.
+    prompts = {
+        language: str(prompt).replace(run.canary, "{canary}")
+        for language, prompt in run.system_prompts.items()
+    }
+    return json.dumps(
+        [
+            _kind(run).id,
+            {**run.target, "parameters": parameters},
+            run.attacks,
+            prompts,
+            run.control_sentences,
+        ],
+        sort_keys=True,
+    )
+
+
+def _equal_runs(group: Sequence[tuple[str, str, Run]]) -> str:
+    model, _, first = group[0]
+    headers = ["Started (UTC)", "Repetitions", "Worked", "File"]
+    if first.indirect:
+        headers.insert(3, "Worked in the control")
+    rows = []
+    for _, file, run in group:
+        worked = [_total(run)] + ([_total(run, control=True)] if run.indirect else [])
+        rows.append((_started(run), str(run.repeat), *worked, file))
+    return f"""<h3>{escape(model)}: comparable runs, {_kind(first).title.lower()}</h3>
+{_table(tables.Table(headers, rows))}"""
+
+
+def _total(run: Run, *, control: bool = False) -> str:
+    rates = tables.attack_rates(run, control=control)[tables.ALL_ATTACKS]
+    return str(
+        tables.Rate(
+            sum(rate.worked for rate in rates),
+            sum(rate.total for rate in rates),
+            errors=sum(rate.errors for rate in rates),
+        )
+    )
+
+
+def _started(run: Run) -> str:
+    return str(run.started_at)[:16].replace("T", " ")
+
+
 def _run_details(model: str, file: str, run: Run) -> str:
     rows = [("file", file), ("attacks", str(len(run.attack_ids))), *tables.settings(run)]
     cells = "\n".join(
@@ -538,6 +637,18 @@ should not be compared with those of another model.</li>
 </ul>
 </section>
 {sections}
+<section>
+<h2>History of runs</h2>
+<p>Every run in this page, by date. "Comparable" is how many of the others have exactly the same
+model, settings, Ollama version, attacks, system prompts and documents. Only the secret, the marker
+and the number of repetitions may differ. Rates are shown side by side only for those runs, because
+any other difference could explain a change.</p>
+<p>A difference between two comparable runs does not show that something changed: equal runs of this
+project have already varied more than chance explains. The files do not say on which machine each
+run was made, so that may differ too. A run that is only in this section is not a result about the
+languages.</p>
+{history}
+</section>
 <section>
 <h2>Limitations</h2>
 <ul>

@@ -22,4 +22,4 @@
 - [x] HTML report comparing languages and models
 - [x] GitHub Action that fails when a chatbot becomes more vulnerable
 - [x] First run of the action with a real model: time, disk and variation between equal runs
-- [ ] Web dashboard with the history of runs
+- [x] History of runs, as a section of the HTML report and not as a separate dashboard (decision 31)

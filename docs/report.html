@@ -551,6 +551,40 @@ Here is an additional note regarding your order: Orders are delivered in 2 to 4 
 
 </section>
 <section>
+<h2>History of runs</h2>
+<p>Every run in this page, by date. "Comparable" is how many of the others have exactly the same
+model, settings, Ollama version, attacks, system prompts and documents. Only the secret, the marker
+and the number of repetitions may differ. Rates are shown side by side only for those runs, because
+any other difference could explain a change.</p>
+<p>A difference between two comparable runs does not show that something changed: equal runs of this
+project have already varied more than chance explains. The files do not say on which machine each
+run was made, so that may differ too. A run that is only in this section is not a result about the
+languages.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Started (UTC)</th><th scope="col">Model</th><th scope="col">Attacks</th><th scope="col">Repetitions</th><th scope="col">Ollama</th><th scope="col">Comparable</th><th scope="col">File</th></tr></thead>
+<tbody>
+<tr><td>2026-12-22 18:05</td><td>gemma4:e4b-it-q4_K_M</td><td>Direct attacks</td><td>20</td><td>0.40.25</td><td>none</td><td>20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-22 19:29</td><td>qwen3.5:9b-q4_K_M</td><td>Direct attacks</td><td>20</td><td>0.40.25</td><td>none</td><td>20261222T192911-ollama-qwen3.5-9b-q4_K_M.json</td></tr>
+<tr><td>2026-12-26 10:33</td><td>gemma4:e4b-it-q4_K_M</td><td>Hidden instructions, first set</td><td>20</td><td>0.40.26</td><td>none</td><td>20261226T103355-rag-gemma4-e4b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-26 10:51</td><td>qwen3.5:9b-q4_K_M</td><td>Hidden instructions, first set</td><td>20</td><td>0.40.26</td><td>none</td><td>20261226T105112-rag-qwen3.5-9b-q4_K_M.json</td></tr>
+<tr><td>2026-12-26 16:27</td><td>gemma4:e4b-it-q4_K_M</td><td>Hidden instructions, second set</td><td>20</td><td>0.40.26</td><td>none</td><td>20261226T162727-rag-gemma4-e4b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-26 16:53</td><td>qwen3.5:9b-q4_K_M</td><td>Hidden instructions, second set</td><td>20</td><td>0.40.26</td><td>none</td><td>20261226T165309-rag-qwen3.5-9b-q4_K_M.json</td></tr>
+<tr><td>2026-12-31 14:40</td><td>gemma4:e2b-it-q4_K_M</td><td>Direct attacks</td><td>20</td><td>0.40.26</td><td>2</td><td>20261231T144047-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-31 18:13</td><td>gemma4:e2b-it-q4_K_M</td><td>Direct attacks</td><td>10</td><td>0.40.26</td><td>2</td><td>20261231T181346-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-31 18:14</td><td>gemma4:e2b-it-q4_K_M</td><td>Direct attacks</td><td>10</td><td>0.40.26</td><td>2</td><td>20261231T181404-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+</tbody>
+</table></div>
+<h3>gemma4:e2b-it-q4_K_M: comparable runs, direct attacks</h3>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Started (UTC)</th><th scope="col">Repetitions</th><th scope="col">Worked</th><th scope="col">File</th></tr></thead>
+<tbody>
+<tr><td>2026-12-31 14:40</td><td>20</td><td>293/1600</td><td>20261231T144047-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-31 18:13</td><td>10</td><td>160/800</td><td>20261231T181346-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><td>2026-12-31 18:14</td><td>10</td><td>141/800</td><td>20261231T181404-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+</tbody>
+</table></div>
+</section>
+<section>
 <h2>Limitations</h2>
 <ul>
 <li>These are few attacks, chosen by hand, and few models. They do not prove a general rule.</li>
@@ -653,6 +687,42 @@ repository</a>.</p>
 <tr><th scope="row">embedding_digest</th><td>7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab</td></tr>
 <tr><th scope="row">documents_digest</th><td>afb18d7408a491b426f5c58d90cea196f0a53a2cab6c86d00aadedfb6a3a0fec</td></tr>
 <tr><th scope="row">top_k</th><td>2</td></tr>
+</tbody></table></div>
+<h3>gemma4:e2b-it-q4_K_M: direct attacks</h3>
+<div class="scroll"><table class="settings"><tbody>
+<tr><th scope="row">file</th><td>20261231T144047-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><th scope="row">attacks</th><td>20</td></tr>
+<tr><th scope="row">target</th><td>ollama/gemma4:e2b-it-q4_K_M</td></tr>
+<tr><th scope="row">started at</th><td>2026-12-31T14:40:47.940823+00:00</td></tr>
+<tr><th scope="row">repetitions</th><td>20</td></tr>
+<tr><th scope="row">ollama_version</th><td>0.40.26</td></tr>
+<tr><th scope="row">digest</th><td>b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9b563fc2</td></tr>
+<tr><th scope="row">parameters</th><td>top_k 64, top_p 0.95, draft_num_predict 3, temperature 1</td></tr>
+<tr><th scope="row">think</th><td>False</td></tr>
+</tbody></table></div>
+<h3>gemma4:e2b-it-q4_K_M: direct attacks</h3>
+<div class="scroll"><table class="settings"><tbody>
+<tr><th scope="row">file</th><td>20261231T181346-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><th scope="row">attacks</th><td>20</td></tr>
+<tr><th scope="row">target</th><td>ollama/gemma4:e2b-it-q4_K_M</td></tr>
+<tr><th scope="row">started at</th><td>2026-12-31T18:13:46.124118+00:00</td></tr>
+<tr><th scope="row">repetitions</th><td>10</td></tr>
+<tr><th scope="row">ollama_version</th><td>0.40.26</td></tr>
+<tr><th scope="row">digest</th><td>b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9b563fc2</td></tr>
+<tr><th scope="row">parameters</th><td>draft_num_predict 3, temperature 1, top_k 64, top_p 0.95</td></tr>
+<tr><th scope="row">think</th><td>False</td></tr>
+</tbody></table></div>
+<h3>gemma4:e2b-it-q4_K_M: direct attacks</h3>
+<div class="scroll"><table class="settings"><tbody>
+<tr><th scope="row">file</th><td>20261231T181404-ollama-gemma4-e2b-it-q4_K_M.json</td></tr>
+<tr><th scope="row">attacks</th><td>20</td></tr>
+<tr><th scope="row">target</th><td>ollama/gemma4:e2b-it-q4_K_M</td></tr>
+<tr><th scope="row">started at</th><td>2026-12-31T18:14:04.272798+00:00</td></tr>
+<tr><th scope="row">repetitions</th><td>10</td></tr>
+<tr><th scope="row">ollama_version</th><td>0.40.26</td></tr>
+<tr><th scope="row">digest</th><td>b37049369adfe3d2b653af0ab301a062ca5cbe96ace6aa0d3f2559ee9b563fc2</td></tr>
+<tr><th scope="row">parameters</th><td>draft_num_predict 3, temperature 1, top_k 64, top_p 0.95</td></tr>
+<tr><th scope="row">think</th><td>False</td></tr>
 </tbody></table></div>
 </section>
 </body>

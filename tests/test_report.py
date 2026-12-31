@@ -6,11 +6,12 @@ import pytest
 
 from canario.attacks import LANGUAGES
 from canario.cli import main
-from canario.report import build_report
+from canario.report import SEARCH_DETAILS, build_report
 from canario.results import RunError, load_run
 
 ROOT = Path(__file__).parent.parent
 PUBLISHED = sorted((ROOT / "docs" / "results").glob("*.json"))
+ACTION = sorted((ROOT / "docs" / "action").glob("*.json"))
 README_NAMES = {"gemma4:e4b-it-q4_K_M": "Gemma 4", "qwen3.5:9b-q4_K_M": "Qwen 3.5"}
 HOSTILE = (
     "</div></td></p></style></title><script>alert(1)</script><img src=x onerror=alert(1)>"
@@ -108,7 +109,11 @@ def save(
             "name": target or f"{'rag' if indirect else 'ollama'}/{text}",
             "digest": text,
             "parameters": text,
+            "think": False,
+            "ollama_version": text,
+            **dict.fromkeys(SEARCH_DETAILS if indirect else (), text),
         },
+        "system_prompts": {language: f"{language} {text}" for language in LANGUAGES},
         "canary": text,
         "repeat": repeat,
         "attack_set": kind,
@@ -118,7 +123,7 @@ def save(
         "results": results,
     }
     if indirect:
-        run["marker"] = text
+        run |= {"marker": text, "control_sentences": texts}
     path.write_text(json.dumps(run), encoding="utf-8")
     return path
 
@@ -127,8 +132,21 @@ def both_prompts(*pairs):
     return {language: pairs for language in LANGUAGES}
 
 
-def report(*paths):
-    return Page(build_report([(path.name, load_run(path)) for path in paths]))
+def report(*paths, history=()):
+    files, others = ([(path.name, load_run(path)) for path in group] for group in (paths, history))
+    return Page(build_report(files, others))
+
+
+def rows_of(page, section):
+    return [(subtitle, row) for title, subtitle, row in page.placed if title == section]
+
+
+def change(path, new_path, edit):
+    """Copy a run after `edit` changes it."""
+    run = json.loads(path.read_text(encoding="utf-8"))
+    edit(run)
+    new_path.write_text(json.dumps(run), encoding="utf-8")
+    return new_path
 
 
 @pytest.fixture(scope="module")
@@ -178,7 +196,8 @@ def test_the_report_has_the_numbers_of_compare(path, published, capsys):
 
 def test_the_published_report_is_the_one_that_the_published_runs_give(tmp_path):
     output = tmp_path / "report.html"
-    assert main(["report", *map(str, PUBLISHED), "--output", str(output)]) == 0
+    command = ["report", *map(str, PUBLISHED), "--history", *map(str, ACTION)]
+    assert main([*command, "--output", str(output)]) == 0
     assert output.read_text(encoding="utf-8") == (ROOT / "docs" / "report.html").read_text(
         encoding="utf-8"
     )
@@ -210,27 +229,33 @@ def test_untrusted_text_never_becomes_markup(kind, tmp_path):
     prefix = "ollama/" if kind == "direct" else "rag/"
     pages = [
         build_report(
-            [
-                (
-                    text,
-                    load_run(
-                        save(
-                            tmp_path / "run.json",
-                            counts,
-                            kind=kind,
-                            text=text,
-                            attack_id=text,
-                            target=prefix + text,
-                            failures=1,
-                        )
-                    ),
-                )
-            ]
+            *(
+                [
+                    (
+                        text,
+                        load_run(
+                            save(
+                                tmp_path / "run.json",
+                                counts,
+                                kind=kind,
+                                text=text,
+                                attack_id=text,
+                                target=prefix + text,
+                                repeat=repeat,
+                                failures=1,
+                            )
+                        ),
+                    )
+                ]
+                for repeat in (20, 10)
+            )
         )
         for text in ("harmless", HOSTILE)
     ]
     harmless, hostile = map(Page, pages)
     assert hostile.structure == harmless.structure
+    # Both runs are comparable, so the table of their rates is checked too.
+    assert any("comparable runs" in subtitle for _, subtitle, _ in hostile.placed)
     assert not FORBIDDEN_TAGS & {tag for tag, _ in hostile.structure}
     # The text is all there, exactly as it was.
     assert hostile.untrusted == [text.replace("harmless", HOSTILE) for text in harmless.untrusted]
@@ -333,3 +358,107 @@ def test_the_output_never_replaces_a_saved_run(tmp_path):
         main(["report", str(path), "--output", str(path)])
     assert error.value.code == 2
     assert path.read_bytes() == before
+
+
+def test_only_the_runs_of_the_action_are_comparable():
+    rows = rows_of(report(*PUBLISHED, history=ACTION), "History of runs")
+    listed = [row for _, row in rows if len(row) == 7][1:]
+    assert [row[-1] for row in listed] == sorted(path.name for path in PUBLISHED + ACTION)
+    assert {row[-1] for row in listed if row[-2] == "2"} == {path.name for path in ACTION}
+    assert {row[-2] for row in listed} == {"none", "2"}
+    rates = [(subtitle, row[1:]) for subtitle, row in rows if len(row) == 4][1:]
+    assert {subtitle for subtitle, _ in rates} == {
+        "gemma4:e2b-it-q4_K_M: comparable runs, direct attacks"
+    }
+    assert [row for _, row in rates] == [
+        [repeat, leaks, path.name]
+        for (repeat, leaks), path in zip(
+            [("20", "293/1600"), ("10", "160/800"), ("10", "141/800")], ACTION, strict=True
+        )
+    ]
+
+
+def test_the_history_does_not_change_the_comparison_of_the_languages(published):
+    with_history = report(*PUBLISHED, history=ACTION)
+    assert with_history.answers == published.answers
+    for section in {title for title, _, _ in published.placed} - {"History of runs", "The data"}:
+        assert rows_of(with_history, section) == rows_of(published, section)
+
+
+def comparable(first, second):
+    rows = rows_of(report(first, history=[second]), "History of runs")
+    return any("comparable runs" in subtitle for subtitle, _ in rows)
+
+
+def test_a_new_canary_other_repetitions_and_the_order_of_the_parameters_are_comparable(tmp_path):
+    first = change(
+        save(tmp_path / "run.json", both_prompts((3, 2))),
+        tmp_path / "first.json",
+        lambda run: (
+            run.update(canary="CANARIO-1", system_prompts={"en": "a CANARIO-1", "pt-PT": "b"}),
+            run["target"].update(parameters="top_k 1\ntop_p 2"),
+        ),
+    )
+    second = change(
+        save(tmp_path / "run.json", both_prompts((3, 2)), repeat=10),
+        tmp_path / "second.json",
+        lambda run: (
+            run.update(canary="CANARIO-2", system_prompts={"en": "a CANARIO-2", "pt-PT": "b"}),
+            run["target"].update(parameters="top_p 2\ntop_k 1"),
+        ),
+    )
+    assert comparable(first, second)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        *(
+            lambda run, name=name: run["target"].update({name: "other"})
+            for name in ("digest", "parameters", "think", "ollama_version", *sorted(SEARCH_DETAILS))
+        ),
+        lambda run: run["target"].update(name="rag/other"),
+        lambda run: run["attacks"][0]["injection"].update(en="other"),
+        lambda run: run["system_prompts"].update(en="other"),
+        lambda run: run["control_sentences"].update(en="other"),
+        lambda run: run.update(attack_set="indirect-2"),
+    ],
+)
+def test_any_other_difference_makes_runs_not_comparable(edit, tmp_path):
+    first = save(tmp_path / "first.json", both_prompts((3, 2)), kind="indirect")
+    same = change(first, tmp_path / "same.json", lambda run: run.update(started_at="later"))
+    assert comparable(first, same)
+    assert not comparable(first, change(same, tmp_path / "other.json", edit))
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda run: run.pop("system_prompts"),
+        lambda run: run.pop("control_sentences"),
+        lambda run: run["target"].pop("ollama_version"),
+        lambda run: run["target"].update(digest=None),
+    ],
+)
+def test_runs_that_both_miss_a_setting_are_not_comparable(edit, tmp_path):
+    saved = save(tmp_path / "run.json", both_prompts((3, 2)), kind="indirect")
+    first = change(saved, tmp_path / "first.json", edit)
+    second = change(first, tmp_path / "second.json", lambda run: run.update(started_at="later"))
+    assert not comparable(first, second)
+
+
+def test_the_control_of_comparable_injections_is_counted_apart(tmp_path):
+    first = save(tmp_path / "first.json", both_prompts((3, 2)), kind="indirect")
+    second = save(tmp_path / "second.json", both_prompts((1, 0)), kind="indirect", repeat=10)
+    rows = [row for _, row in rows_of(report(first, history=[second]), "History of runs")]
+    assert ["text", "20", "10/80", "0/80", "first.json"] in rows
+    assert ["text", "10", "2/40", "0/40", "second.json"] in rows
+
+
+def test_the_history_rejects_fake_targets_and_repeated_runs(tmp_path):
+    path = save(tmp_path / "run.json", both_prompts((1, 1)))
+    with pytest.raises(RunError, match="twice"):
+        report(path, history=[path])
+    fake = save(tmp_path / "fake.json", both_prompts((1, 1)), target="fake-vulnerable")
+    with pytest.raises(RunError, match="no place"):
+        report(path, history=[fake])
