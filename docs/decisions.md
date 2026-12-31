@@ -396,3 +396,30 @@ tested as the cause.
 **Cost:** leaks that are reversed, encoded or spelled out are still missed, and nobody knows how many there are in the
 published runs. The simple search catches the other three forms, because they are exactly what it undoes. It is only a
 reference and does not replace exact matching: adopting it now would be a choice made after seeing these data.
+
+## 27. One HTML page, with the numbers of `canario compare` (2026-12-31)
+
+`canario report` writes one page from several saved runs, for someone who does not know the project. It is a separate
+command, because `compare` reads one run and prints Markdown. Both take their tables from the same code (`tables.py`), and
+tests check that the page has the numbers of `compare`, and that `docs/report.html` is what the six published runs give. All six
+are in it, because leaving one out would be choosing by the result.
+
+**What it says about the languages.** The sentences come from the runs and not from fixed text. The two sets of injections
+follow the rules of decisions 21 and 22. The direct attacks have no such rule, so the page says only in how many rows each
+language leaked more, and names the widest gap. There are no bars per language and no color per language, because 6 against 15 would
+look like a finding whatever the caption said. The color shows only the rate of each cell, on a fixed scale. Nothing is added
+across sets, models or system prompts.
+
+**A test added after seeing the data.** The sign test of the direct attacks gives 3.09% in one of the four rows (Qwen with the
+English system prompt, 14 against 4, towards English). It was not planned in decision 13, so it is not a result. It is
+published in the page and in the README, with all four rows and with this warning, because anyone can compute it from the
+counts, and leaving out the only one below 5% would look like hiding it.
+
+**Responses are untrusted.** Every text of a saved run is escaped with `html.escape` and only enters the page as the text of an
+element, never in an attribute, a style or a link. The page has no scripts, and a Content Security Policy blocks them and any
+outside resource. The tests use invented runs with hostile text in every field, because the published ones have almost no
+HTML in them. Two responses per run are shown, chosen by a fixed rule that the page states.
+
+**Cost:** GitHub shows the code of the page and not the page, so it has to be downloaded. It must be generated again whenever a
+run is published or its text changes. The explanations are written by hand, and only the numbers and the conclusions are
+computed.

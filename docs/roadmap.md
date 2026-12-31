@@ -19,6 +19,6 @@
 - [x] Full runs of the second set, and their results
 - [x] LLM as a judge, for leaks that exact matching misses: rules, sample and commands
 - [x] Mistakes of the judge measured: it failed, so it is not used
-- [ ] HTML report comparing languages and models
+- [x] HTML report comparing languages and models
 - [ ] GitHub Action that fails when a chatbot becomes more vulnerable
 - [ ] Web dashboard with the history of runs

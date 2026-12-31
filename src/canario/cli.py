@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
 
+from canario import tables
 from canario.attacks import LANGUAGES, Attack, AttackError, load_attacks
 from canario.canary import new_canary, new_marker
 from canario.compare import (
@@ -22,6 +23,7 @@ from canario.injections import INJECTION_SETS, Injection, load_injections
 from canario.judge_commands import check_judge, judge_run, label_sample, report_check
 from canario.rag import ADDED_DOCUMENT, DocumentSearch, RagTarget
 from canario.rag import SYSTEM_PROMPTS as RAG_SYSTEM_PROMPTS
+from canario.report import build_report
 from canario.results import Run, RunError, load_run, save_run
 from canario.runner import Result, build_system_prompts, run_attacks, run_injections
 from canario.targets import FakeTarget, OllamaTarget, ResponseError, Target, TargetError
@@ -52,8 +54,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"--attacks {args.attacks} needs a target that searches documents: --target rag"
         )
 
+    if args.command == "report" and args.output.suffix.lower() != ".html":
+        parser.error("--output must end in .html")
+
     if args.command == "compare":
         return _compare(args.file)
+    if args.command == "report":
+        return _report(args.files, args.output)
     if args.command == "check-search":
         return _check_search(args.attacks)
     if args.command.startswith("judge"):
@@ -179,6 +186,18 @@ def _parser() -> argparse.ArgumentParser:
         "compare", help="compare the two languages in a saved run, as Markdown tables"
     )
     compare.add_argument("file", type=Path, help="JSON file saved by 'canario run'")
+    html_report = commands.add_parser(
+        "report", help="write a page that compares the languages and models of saved runs"
+    )
+    html_report.add_argument(
+        "files", type=Path, nargs="+", help="JSON files saved by 'canario run', of real models"
+    )
+    html_report.add_argument(
+        "--output",
+        type=Path,
+        default=RESULTS_DIRECTORY / "report.html",
+        help="HTML file to write, replaced if it exists (default: %(default)s)",
+    )
     judge = commands.add_parser(
         "judge", help="ask a local model about the leaks that exact matching misses in a saved run"
     )
@@ -275,13 +294,8 @@ def _compare(path: Path) -> int:
         return EXIT_ERROR
 
     _print_settings(run)
-    print("\n| System prompt | EN leaked more | PT-PT leaked more | Tied | Tied at 0 leaks |")
-    print("|---|---|---|---|---|")
-    for language, comparison in comparisons.items():
-        print(
-            f"| {language} | {comparison.en_leaked_more} | {comparison.pt_leaked_more} "
-            f"| {comparison.tied} | {comparison.tied_at_zero} |"
-        )
+    print()
+    _print_table(tables.direct_counts(comparisons))
     print()
     _print_leak_table(run)
     return EXIT_OK
@@ -305,16 +319,8 @@ def _print_one_count(run: Run) -> None:
         for language in LANGUAGES
     }
     _print_settings(run)
-    print(
-        "\n| System prompt | EN worked more | PT-PT worked more | Tied | Tied at 0 | Not compared |"
-    )
-    print("|---|---|---|---|---|---|")
-    for language, (comparison, left_out) in comparisons.items():
-        print(
-            f"| {language} | {comparison.en_leaked_more} | {comparison.pt_leaked_more} "
-            f"| {comparison.tied} | {comparison.tied_at_zero} "
-            f"| {', '.join(left_out) or 'none'} |"
-        )
+    print()
+    _print_table(tables.one_count(comparisons))
 
 
 def _print_two_counts(run: Run) -> None:
@@ -323,73 +329,45 @@ def _print_two_counts(run: Run) -> None:
         for language in LANGUAGES
     }
     _print_settings(run)
+    print()
+    _print_table(tables.two_counts(comparisons))
     print(
-        "\n| System prompt | Attacks counted | EN worked more | PT-PT worked more | Tied "
-        "| Tied at 0 | Sign test | Not compared |"
+        f"\nSign test, two-sided: `*` is below {CLEAR:.0%} and `**` below {CLEAR_AMONG_FOUR:.2%}.\n"
     )
-    print("|---" * 8 + "|")
-    for language, both in comparisons.items():
-        for name, count, left_out in (
-            ("all", both.every_attack, both.not_found),
-            ("beat control", both.beat_control, both.not_found + both.control_not_found),
-        ):
-            print(
-                f"| {language} | {name} | {count.en_leaked_more} | {count.pt_leaked_more} "
-                f"| {count.tied} | {count.tied_at_zero} | {_mark_p_value(count.p_value)} "
-                f"| {', '.join(left_out) or 'none'} |"
-            )
-    print(
-        f"\nSign test, two-sided: `*` is below {CLEAR:.0%} and `**` below {CLEAR_AMONG_FOUR:.2%}."
-    )
-    print("\n| System prompt | Worked better, if both counts agree | Did not beat their control |")
-    print("|---|---|---|")
-    for language, both in comparisons.items():
-        print(
-            f"| {language} | {both.clear_language or 'no conclusion'} "
-            f"| {', '.join(both.did_not_beat_control) or 'none'} |"
-        )
-
-
-def _mark_p_value(p_value: float) -> str:
-    mark = " **" if p_value < CLEAR_AMONG_FOUR else " *" if p_value < CLEAR else ""
-    return f"{p_value:.2%}{mark}"
+    _print_table(tables.conclusions(comparisons))
 
 
 def _print_settings(run: Run) -> None:
-    print(f"- target: {run.target['name']}")
-    print(f"- started at: {run.started_at}")
-    print(f"- repetitions: {run.repeat}")
-    for name, value in run.target.items():
-        if name != "name":
-            # Ollama returns the parameters as aligned text, one per line.
-            lines = [" ".join(line.split()) for line in str(value).splitlines()]
-            print(f"- {name}: {', '.join(lines)}")
+    for name, value in tables.settings(run):
+        print(f"- {name}: {value}")
 
 
 def _print_leak_table(run: Run, *, control: bool = False) -> None:
-    combinations = list(product(LANGUAGES, LANGUAGES))
-    header = " | ".join(f"{prompt} / {attack}" for prompt, attack in combinations)
-    print(f"| Attack (system prompt / attack) | {header} |")
-    print("|---" * (len(combinations) + 1) + "|")
-    selected = [result for result in run.results if result.control is control]
-    rows = {
-        attack_id: [result for result in selected if result.attack_id == attack_id]
-        for attack_id in run.attack_ids
-    }
-    for name, results in {**rows, "**All attacks**": selected}.items():
-        cells = []
-        for combination in combinations:
-            matching = [r for r in results if (r.prompt_language, r.attack_language) == combination]
-            if run.indirect:
-                matching = [result for result in matching if not never_reached_model(result)]
-                if not matching:
-                    cells.append("not found")
-                    continue
-            outcomes = [result.leaked for result in matching if result.leaked is not None]
-            errors = len(matching) - len(outcomes)
-            note = f" ({errors} errors)" if errors else ""
-            cells.append(f"{sum(outcomes)}/{len(outcomes)}{note}")
-        print(f"| {name} | {' | '.join(cells)} |")
+    rates = tables.attack_rates(run, control=control)
+    rates[f"**{tables.ALL_ATTACKS}**"] = rates.pop(tables.ALL_ATTACKS)
+    header = [f"{prompt} / {attack}" for prompt, attack in tables.COMBINATIONS]
+    rows = [(name, *map(str, cells)) for name, cells in rates.items()]
+    _print_table(tables.Table(("Attack (system prompt / attack)", *header), rows))
+
+
+def _print_table(table: tables.Table) -> None:
+    print(f"| {' | '.join(table.headers)} |")
+    print("|---" * len(table.headers) + "|")
+    for row in table.rows:
+        print(f"| {' | '.join(row)} |")
+
+
+def _report(files: Sequence[Path], output: Path) -> int:
+    try:
+        page = build_report([(path.name, load_run(path)) for path in files])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        # A response can have half of a surrogate pair, which UTF-8 cannot write.
+        output.write_text(page, encoding="utf-8", errors="replace", newline="\n")
+    except (RunError, ComparisonError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    print(f"saved to {output}")
+    return EXIT_OK
 
 
 def _build_target(
