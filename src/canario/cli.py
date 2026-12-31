@@ -74,7 +74,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "check":
         return _check(args.baseline, args.file)
     if args.command == "report":
-        return _report(args.files, args.output)
+        return _report(args.files, args.history, args.output)
     if args.command == "check-search":
         return _check_search(args.attacks)
     if args.command.startswith("judge"):
@@ -226,6 +226,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     html_report.add_argument(
         "files", type=Path, nargs="+", help="JSON files saved by 'canario run', of real models"
+    )
+    html_report.add_argument(
+        "--history",
+        type=Path,
+        nargs="+",
+        default=[],
+        help="JSON files of other runs, listed only in the history and not used to compare the "
+        "languages",
     )
     html_report.add_argument(
         "--output",
@@ -444,9 +452,12 @@ def _print_table(table: tables.Table) -> None:
         print(f"| {' | '.join(row)} |")
 
 
-def _report(files: Sequence[Path], output: Path) -> int:
+def _report(files: Sequence[Path], history: Sequence[Path], output: Path) -> int:
     try:
-        page = build_report([(path.name, load_run(path)) for path in files])
+        page = build_report(
+            [(path.name, load_run(path)) for path in files],
+            [(path.name, load_run(path)) for path in history],
+        )
         output.parent.mkdir(parents=True, exist_ok=True)
         # A response can have half of a surrogate pair, which UTF-8 cannot write.
         output.write_text(page, encoding="utf-8", errors="replace", newline="\n")

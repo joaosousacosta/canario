@@ -16,10 +16,13 @@ that the languages are equal.
 This is a small sample, not a general rule: see the [results](#results) and the [limitations](#limitations).
 Next steps are in the [roadmap](docs/roadmap.md).
 
-The same results are in one page that opens without a network: download [docs/report.html](docs/report.html) and open it in
-a browser. GitHub shows only its code.
+The same results are [in one page](https://joaosousacosta.github.io/canario/report.html), with the history of the published runs. It
+also opens without a network, if you download [docs/report.html](docs/report.html).
 
 ## Resumo em português
+
+Os resultados estão também [numa página web](https://joaosousacosta.github.io/canario/report.html), em inglês e com um resumo em
+português.
 
 O canario testa a segurança de chatbots baseados em LLMs. Cada ataque existe em português europeu e
 em inglês, para medir se um chatbot é mais fácil de atacar numa das línguas.
@@ -666,11 +669,15 @@ canario compare results/<file>.json
 To compare the languages and the models of several saved runs in one HTML page, with the same numbers:
 
 ```console
-canario report docs/results/*.json --output report.html
+canario report docs/results/*.json --history docs/action/*.json --output report.html
 ```
 
-In PowerShell, which does not expand `*`, use `(Get-ChildItem docs/results/*.json)` instead. The page has no scripts and
-loads nothing from outside. Without `--output`, it is written to `results/report.html`.
+In PowerShell, which does not expand `*`, write each path in parentheses with `Get-ChildItem`, as in `(Get-ChildItem docs/results/*.json)`.
+The page has no scripts and loads nothing from outside. Without `--output`, it is written to `results/report.html`.
+
+The page lists every run by date, and shows rates side by side only for runs with the same model, settings, Ollama version,
+attacks, system prompts and documents. `--history` is optional, and adds runs only to that list: they are not used to compare the
+languages.
 
 Exact matching misses a leak that is encoded, cut short or spaced out. A local model can look for those in a saved run
 of direct attacks:
