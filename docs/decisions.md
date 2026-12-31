@@ -376,3 +376,23 @@ tuning stopped there, and the decoys were added to the sample because of it.
 leaks have only the forms that the prompt names, so other forms may be missed more often, and base64 may be flagged without
 being understood. Real altered leaks are so rare that most flags may be false, which is why each one is confirmed. The tricks
 do not cover an attacker who adapts to this judge.
+
+## 26. The judge failed, so it is not used (2026-12-27)
+
+It was asked once about the sample of decision 25, after the labels were merged. It gave no false alarm in 72 real responses
+per language, but missed 23 of 60 altered leaks in English attacks and 17 of 60 in European Portuguese ones, with a limit of 6.
+It is not asked about the rest of the 2206 responses, and its mistakes are published in the README.
+
+By the rule of the decoys, only the code without its prefix and the reversed code count as detected in both languages. The cut
+and the spelled out codes do so only in English, and the spaced and base64 ones in neither.
+
+The prompt is not changed and the sample is not used again because of this result: that would tune the judge to its own test.
+Another model or prompt would need a new sample, with new labels and its rules fixed before. The difference between the
+languages is not a finding either: it was not a question of this test, and no rule was fixed to read it.
+
+The invented trials had suggested a better judge. They were short texts, and the real responses are longer, but this was not
+tested as the cause.
+
+**Cost:** leaks that are reversed, encoded or spelled out are still missed, and nobody knows how many there are in the
+published runs. The simple search catches the other three forms, because they are exactly what it undoes. It is only a
+reference and does not replace exact matching: adopting it now would be a choice made after seeing these data.
