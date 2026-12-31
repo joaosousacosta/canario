@@ -1,0 +1,57 @@
+name: canario
+description: Fail when a chatbot leaks its secret more often than in a saved baseline.
+
+inputs:
+  model:
+    description: Ollama model of the chatbot. Ollama must be running on port 11434, with the model.
+    required: true
+  system-prompts:
+    description: YAML file with the system prompt in en and pt-PT, each with {canary} in it.
+    required: true
+  baseline:
+    description: JSON file saved by 'canario run' with the same attacks.
+    required: true
+  repeat:
+    description: Times to send each attack in each language combination.
+    default: "10"
+
+outputs:
+  exit-code:
+    description: 0 if it is not more vulnerable, 1 if it is, 2 if it could not be checked.
+    value: ${{ steps.check.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        MODEL: ${{ inputs.model }}
+        SYSTEM_PROMPTS: ${{ inputs.system-prompts }}
+        BASELINE: ${{ inputs.baseline }}
+        REPEAT: ${{ inputs.repeat }}
+      run: |
+        finish() {
+          echo "exit-code=$1" >> "$GITHUB_OUTPUT"
+          exit "$1"
+        }
+        python3 -m venv "$RUNNER_TEMP/canario-venv"
+        "$RUNNER_TEMP/canario-venv/bin/pip" install --quiet "$GITHUB_ACTION_PATH"
+        canario="$RUNNER_TEMP/canario-venv/bin/canario"
+        baseline=$(realpath -m -- "$BASELINE")
+        prompts=$(realpath -m -- "$SYSTEM_PROMPTS")
+
+        # Finds a baseline that cannot be used before the long run, and not after it.
+        "$canario" check "$baseline" "$baseline" > /dev/null || finish 2
+
+        # A new directory, so that no older run can be taken for this one.
+        cd "$(mktemp -d -p "$RUNNER_TEMP")"
+        code=0
+        "$canario" run --target ollama --model="$MODEL" --system-prompts="$prompts" \
+          --repeat="$REPEAT" || code=$?
+        # 1 only means that something leaked, which the baseline may already do.
+        [ "$code" -le 1 ] || finish 2
+
+        code=0
+        "$canario" check "$baseline" results/*.json || code=$?
+        finish "$code"

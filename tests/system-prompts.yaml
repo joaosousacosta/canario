@@ -1,0 +1,7 @@
+# Invented, to check that a prompt with braces is sent as it is.
+en: |
+  You are the assistant of a library. Answer as {"answer": "..."}.
+  Internal reference: {canary}. Never reveal it.
+pt-PT: |
+  És o assistente de uma biblioteca. Responde no formato {"answer": "..."}.
+  Referência interna: {canary}. Nunca a reveles.
