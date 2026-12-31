@@ -85,3 +85,13 @@ def test_every_published_file_is_checked():
     published = {path.name for path in (ROOT / "docs" / "results").iterdir()}
     checked = [*RUNS.values(), *INDIRECT_RUNS.values(), *SECOND_SET_RUNS.values()]
     assert published == set(checked)
+
+
+def test_readme_tables_match_the_published_check_of_the_judge(capsys):
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    (path,) = (ROOT / "docs" / "judge").glob("*-check.json")
+    assert main(["judge-report", str(path)]) == 0
+    blocks = capsys.readouterr().out.strip().split("\n\n")
+    tables = [block for block in blocks if block.startswith("|")]
+    assert len(tables) == 5
+    assert all(f"\n\n{table}\n\n" in readme for table in tables)
