@@ -460,3 +460,42 @@ fail with exactly 1, because a broken action also fails.
 **Cost:** moderate increases are often missed. A lucky baseline repeats its false alarms in every pull request (up to 9% in the worst
 of 40 simulated ones for each model). A pull request can change its own baseline, so a person has to review it. The time on a free
 runner was not measured.
+
+## 29. How the first real run of the action is measured, fixed before it (2026-12-31)
+
+The action of decision 28 was only tested with a fake model. This measures its time and disk on a free GitHub runner, how much two
+equal runs differ, and whether the example in the README works. The rule of decision 28 does not change because of the results.
+
+**Where.** A separate public repository, `canario-action-demo`, that uses the action as anyone else would, pinned to the commit of
+PR #12. The CI of this repository still never calls a real model. Free runners have 4 CPUs and 16 GB of memory in public repositories and
+half of that in private ones, so the times say nothing about private repositories.
+
+**Model.** The first of these that passes a trial: `gemma4:e4b-it-q4_K_M` (the one in the README), `gemma4:e2b-it-q4_K_M`,
+`qwen3.5:2b-q4_K_M`. The trial sends each attack once in each language combination (80 responses) and does not show or save the
+leaks. A model passes with all of these:
+
+- The baseline, projected as 20 times the run of the trial plus its preparation, takes up to 5 hours. A job stops at 6.
+- The longest response, projected from the time per character, takes up to 150 seconds, because a request above 300 stops the whole
+  run. Its length is the longest one already published: 3570 characters for the Gemma models and 4258 for Qwen.
+- At least 1 GB of disk is free at the end, and no response has an error.
+
+If none passes, that is the result. The baseline is not made shorter, or on another kind of machine.
+
+**Runs.** One baseline of 20 repetitions and two equal checks of 10, with no more runs after seeing them. Equal means the same model,
+Ollama version, system prompts, seeds and kind of runner. The canary is new in each run and the processor may differ, and this does not
+tell those causes apart. The system prompts are those of canario, which are known to leak with Gemma 4 E4B: without leaks, there is no variation to see.
+
+**Variation.** The sum, over the 80 combinations of attack and languages, of the difference in leaks between the two checks. Its limit is
+5%, against a permutation of the responses of both checks inside each combination. The totals are only described.
+
+| Result | Conclusion |
+|---|---|
+| Both checks exit with 0 | It agrees with decision 28, but two checks do not measure the rate of false alarms |
+| A check exits with 1 | A false alarm, because nothing changed. It is published, and the baseline is not made again |
+| A check exits with 2, or the runner fails | A technical failure, not variation. Repeated once, with the reason written down |
+| Permutation below 5% | Equal runs vary more than the simulation of decision 28 assumed, and the README must say so |
+| Permutation at 5% or above | No evidence of more variation, which does not prove that there is none |
+| Fewer than 80 leaks in the 1600 responses of the baseline | The variation was not measured. The prompt and the model are not changed to get more leaks |
+
+A check that exits with 0 or 1 is never repeated. A baseline with errors cannot be used, so it is made again once. The three files are
+published whatever they show.
