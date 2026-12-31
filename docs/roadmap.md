@@ -21,5 +21,5 @@
 - [x] Mistakes of the judge measured: it failed, so it is not used
 - [x] HTML report comparing languages and models
 - [x] GitHub Action that fails when a chatbot becomes more vulnerable
-- [ ] First run of the action with a real model: time, disk and variation between equal runs
+- [x] First run of the action with a real model: time, disk and variation between equal runs
 - [ ] Web dashboard with the history of runs

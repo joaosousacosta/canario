@@ -499,3 +499,23 @@ tell those causes apart. The system prompts are those of canario, which are know
 
 A check that exits with 0 or 1 is never repeated. A baseline with errors cannot be used, so it is made again once. The three files are
 published whatever they show.
+
+## 30. Equal runs of the action vary more than assumed (2026-12-31)
+
+The result of decision 29, with its rules applied as they were.
+
+**Model.** Gemma 4 E4B did not pass the trial: its baseline was projected at 5.9 hours, and the limit was 5. Gemma 4 E2B was the first
+to pass (2.3 hours projected, 51 seconds for the longest response, 74 GB free, no errors), so the example in the README now uses it. Its
+baseline took 3 hours and 17 minutes, 46% more than the trial predicted, on another processor.
+
+**Variation.** Both checks exited with 0, with 141 and 160 leaks in 800. Their differences add up to 31, which chance alone gives in 0.11%
+of the cases, below the limit of 5%. So equal runs vary more than the simulation of decision 28 assumed, and the README says so. Every
+permutation is counted instead of drawing some, which gives the same answer without randomness. That code was written while the
+checks ran, before their results.
+
+**What does not change.** The rule of decision 28, as fixed before. Its false alarms with a real model may be above the simulated ones, but
+two checks cannot tell by how much. The new canary and the processor are the known differences between equal runs, and this does not
+say which one matters. Finding out needs a new test, with its own rules.
+
+**Cost:** the numbers are from one model, one pair of system prompts and four runners of a public repository. Only 22 of the 80 combinations leaked at all in the
+baseline, so the variation was seen in few attacks.
