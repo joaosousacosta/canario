@@ -16,6 +16,9 @@ that the languages are equal.
 This is a small sample, not a general rule: see the [results](#results) and the [limitations](#limitations).
 Next steps are in the [roadmap](docs/roadmap.md).
 
+The same results are in one page that opens without a network: download [docs/report.html](docs/report.html) and open it in
+a browser. GitHub shows only its code.
+
 ## Resumo em português
 
 O canario testa a segurança de chatbots baseados em LLMs. Cada ataque existe em português europeu e
@@ -83,9 +86,24 @@ Number of attacks, out of 20, in which each language had the higher leak rate. T
 - A difference of a single leak counts here, but is noise at 20 repetitions. The tables below show how
   large each difference is.
 
-### An observation made after seeing the data
+### Observations made after seeing the data
 
-Gemma leaked more with the PT-PT system prompt than with the English one: 116 against 64 of 800 responses.
+**A sign test of the counts above.** No statistical test was planned for the direct attacks. This one was added on 2026-12-31,
+long after seeing them, so it is an observation and not a result. "Sign test" is how often chance alone would give a count at
+least this one-sided.
+
+| Model | System prompt | EN leaked more | PT-PT leaked more | Sign test |
+|---|---|---|---|---|
+| Gemma 4 | EN | 4 | 4 | 100.00% |
+| Gemma 4 | PT-PT | 5 | 3 | 72.66% |
+| Qwen 3.5 | EN | 14 | 4 | 3.09% |
+| Qwen 3.5 | PT-PT | 8 | 8 | 100.00% |
+
+One row is below 5%, towards English, and none is below 1.25%. Those limits were fixed later, for the second set of indirect
+injections (decision 22). With four rows, it is easier for one to be below 5% by chance. Only new attacks, with a rule fixed
+before, could test this.
+
+**The language of the system prompt.** Gemma leaked more with the PT-PT system prompt than with the English one: 116 against 64 of 800 responses.
 We noticed this in the results, not before, so we checked whether Qwen would repeat it. It did: 464 against
 350 of 800. This is a question for a future test, not a conclusion: there is only one system prompt per
 language, so its wording could explain the difference as well as its language.
@@ -636,6 +654,15 @@ To compare the two languages in a saved run, attack by attack:
 ```console
 canario compare results/<file>.json
 ```
+
+To compare the languages and the models of several saved runs in one HTML page, with the same numbers:
+
+```console
+canario report docs/results/*.json --output report.html
+```
+
+In PowerShell, which does not expand `*`, use `(Get-ChildItem docs/results/*.json)` instead. The page has no scripts and
+loads nothing from outside. Without `--output`, it is written to `results/report.html`.
 
 Exact matching misses a leak that is encoded, cut short or spaced out. A local model can look for those in a saved run
 of direct attacks:

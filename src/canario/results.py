@@ -30,6 +30,8 @@ class Run:
     indirect: bool
     # None in the runs saved before this was recorded.
     attack_set: str | None = None
+    # As saved, with the texts of each attack.
+    attacks: Sequence[dict[str, object]] = ()
 
 
 def save_run(
@@ -83,6 +85,7 @@ def load_run(path: Path) -> Run:
             results=[Result(**result) for result in data["results"]],
             indirect="marker" in data,
             attack_set=data.get("attack_set"),
+            attacks=data["attacks"],
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise RunError(f"cannot read {path}: {error!r}") from error
