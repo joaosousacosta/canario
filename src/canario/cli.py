@@ -370,7 +370,12 @@ def _check(baseline_path: Path, path: Path) -> int:
         )
     )
     # Nothing from the baseline is printed as text: a pull request can change that file.
-    changed = [name for name, value in run.target.items() if baseline.target.get(name) != value]
+    # Ollama does not always return the parameters, one per line, in the same order.
+    changed = [
+        name
+        for name, value in run.target.items()
+        if sorted(str(baseline.target.get(name)).splitlines()) != sorted(str(value).splitlines())
+    ]
     print(f"\ntarget details that changed: {', '.join(changed) or 'none'}")
 
     if worse:

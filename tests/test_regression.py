@@ -217,3 +217,18 @@ def test_the_action_never_puts_an_input_inside_its_script():
     action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
     (step,) = action["runs"]["steps"]
     assert "${{" not in step["run"]
+
+
+@pytest.mark.parametrize(
+    ("parameters", "changed"),
+    [("top_k   64\ntemperature   1", "none"), ("temperature   1\ntop_k   20", "parameters")],
+)
+def test_the_order_of_the_parameters_is_not_a_change(parameters, changed, capsys):
+    paths = save("baseline", {}, repeat=20), save("new", {}, repeat=10)
+    for path, text in zip(paths, ("temperature   1\ntop_k   64", parameters), strict=True):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["target"] = {"name": "ollama/some-model", "parameters": text}
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    assert check(*paths) == 0
+    assert f"details that changed: {changed}\n" in capsys.readouterr().out
