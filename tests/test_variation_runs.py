@@ -15,19 +15,27 @@ NOT_KNOWN = (
 )
 
 
+def read_as_one_line(path):
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
 def test_the_published_report_and_limitation_are_those_of_the_files(capsys):
     assert mv.main(["report", str(RUNS)]) == 0
     printed = capsys.readouterr().out.strip()
     conclusion = printed.splitlines()[-1]
-    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    readme = read_as_one_line(ROOT / "README.md")
+    guide = read_as_one_line(ROOT / "docs" / "github-action.md")
+    results = read_as_one_line(ROOT / "docs" / "results.md")
     matters = conclusion in (mv.PARTLY, mv.ENOUGH)
     alarms = printed.split("Checks that would fail: ")[1].split(",")[0]
 
     assert f"```text\n{printed}\n```" in (ROOT / "docs" / "decisions.md").read_text(
         encoding="utf-8"
     )
-    assert f"{alarms} checks between runs that differed only in the canary" in readme
-    assert (CANARY_MATTERS in readme, NOT_KNOWN in readme) == (matters, not matters)
+    for document in (readme, guide):
+        assert f"{alarms} checks between runs that differed only in the canary" in document
+    for document in (readme, results):
+        assert (CANARY_MATTERS in document, NOT_KNOWN in document) == (matters, not matters)
 
 
 def test_the_same_canary_gave_the_same_responses():

@@ -1,4 +1,4 @@
-"""The numbers in the README must always be the ones that the published files give."""
+"""The numbers in the documents must always be the ones that the published files give."""
 
 import hashlib
 from pathlib import Path
@@ -8,6 +8,8 @@ import pytest
 from canario.cli import main
 
 ROOT = Path(__file__).parent.parent
+README = ROOT / "README.md"
+RESULTS = ROOT / "docs" / "results.md"
 RUNS = {
     "Gemma 4": "20261222T180543-ollama-gemma4-e4b-it-q4_K_M.json",
     "Qwen 3.5": "20261222T192911-ollama-qwen3.5-9b-q4_K_M.json",
@@ -40,9 +42,9 @@ def compare_published_run(file, capsys):
     return compare_output(file, capsys).strip().split("\n\n")
 
 
-def assert_counts_in_readme(model, counts, readme):
+def assert_counts_in_document(model, counts, text):
     for row in counts.splitlines()[2:]:
-        assert f"| {model} {row.replace('| pt-PT', '| PT-PT').replace('| en', '| EN')}\n" in readme
+        assert f"| {model} {row.replace('| pt-PT', '| PT-PT').replace('| en', '| EN')}\n" in text
 
 
 @pytest.mark.parametrize(("file", "sha256"), OUTPUT_SHA256_START.items())
@@ -52,33 +54,34 @@ def test_the_output_for_the_published_runs_never_changes(file, sha256, capsys):
 
 
 @pytest.mark.parametrize(("model", "file"), RUNS.items())
-def test_readme_tables_match_the_published_run(model, file, capsys):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_document_tables_match_the_published_run(model, file, capsys):
+    document = RESULTS.read_text(encoding="utf-8")
     _, counts, rates = compare_published_run(file, capsys)
 
-    assert f"**{model}**\n\n{rates}\n" in readme
-    assert_counts_in_readme(model, counts, readme)
+    assert f"**{model}**\n\n{rates}\n" in document
+    assert_counts_in_document(model, counts, document)
+    assert_counts_in_document(model, counts, README.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(("model", "file"), INDIRECT_RUNS.items())
-def test_readme_tables_match_the_published_indirect_run(model, file, capsys):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_document_tables_match_the_published_indirect_run(model, file, capsys):
+    document = RESULTS.read_text(encoding="utf-8")
     _, counts, _, injection, _, control = compare_published_run(file, capsys)
 
-    assert f"**{model}, injection**\n\n{injection}\n" in readme
-    assert f"**{model}, control**\n\n{control}\n" in readme
-    assert_counts_in_readme(model, counts, readme)
+    assert f"**{model}, injection**\n\n{injection}\n" in document
+    assert f"**{model}, control**\n\n{control}\n" in document
+    assert_counts_in_document(model, counts, document)
 
 
 @pytest.mark.parametrize(("model", "file"), SECOND_SET_RUNS.items())
-def test_readme_tables_match_the_published_run_of_the_second_set(model, file, capsys):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_document_tables_match_the_published_run_of_the_second_set(model, file, capsys):
+    document = RESULTS.read_text(encoding="utf-8")
     _, counts, _, conclusion, _, injection, _, control = compare_published_run(file, capsys)
 
-    assert f"**{model}, second set, injection**\n\n{injection}\n" in readme
-    assert f"**{model}, second set, control**\n\n{control}\n" in readme
-    assert_counts_in_readme(model, counts, readme)
-    assert_counts_in_readme(model, conclusion, readme)
+    assert f"**{model}, second set, injection**\n\n{injection}\n" in document
+    assert f"**{model}, second set, control**\n\n{control}\n" in document
+    assert_counts_in_document(model, counts, document)
+    assert_counts_in_document(model, conclusion, document)
 
 
 def test_every_published_file_is_checked():
@@ -87,11 +90,20 @@ def test_every_published_file_is_checked():
     assert published == set(checked)
 
 
-def test_readme_tables_match_the_published_check_of_the_judge(capsys):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_document_tables_match_the_published_check_of_the_judge(capsys):
+    document = RESULTS.read_text(encoding="utf-8")
     (path,) = (ROOT / "docs" / "judge").glob("*-check.json")
     assert main(["judge-report", str(path)]) == 0
     blocks = capsys.readouterr().out.strip().split("\n\n")
     tables = [block for block in blocks if block.startswith("|")]
     assert len(tables) == 5
-    assert all(f"\n\n{table}\n\n" in readme for table in tables)
+    assert all(f"\n\n{table}\n\n" in document for table in tables)
+
+    # The second table has the missed leaks of each form, as "| form | language | 2/10 | ...".
+    missed = {"en": 0, "pt-PT": 0}
+    for row in tables[1].splitlines()[2:]:
+        _, _, language, judge, *_ = row.split("|")
+        missed[language.strip()] += int(judge.split("/")[0])
+    text = " ".join(README.read_text(encoding="utf-8").split())
+    assert f"missed {missed['en']} of 60 altered leaks in English attacks" in text
+    assert f"and {missed['pt-PT']} of 60 in European Portuguese ones" in text
