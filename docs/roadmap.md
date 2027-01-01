@@ -24,5 +24,10 @@
 - [x] First run of the action with a real model: time, disk and variation between equal runs
 - [x] History of runs, as a section of the HTML report and not as a separate dashboard (decision 31)
 - [x] Rules and script to measure whether a new canary makes equal runs vary (decision 32)
-- [ ] That measurement, and its results
+- [x] That measurement, and its results: the canary alone is enough (decision 33)
 - [ ] Close the project: shorter README and a last review of the documents
+
+## Ideas, not planned
+
+- The same canary in the baseline and in the checks of the action. It might give fewer false alarms, but it was not tested, it would
+  measure the chatbot with a single canary, and it needs its own decision and new runs.
