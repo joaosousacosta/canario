@@ -11,6 +11,7 @@ from canario.results import load_run
 
 ROOT = Path(__file__).parent.parent
 RUNS = ROOT / "docs" / "action"
+GUIDE = ROOT / "docs" / "github-action.md"
 BASELINE = "20261231T144047-ollama-gemma4-e2b-it-q4_K_M.json"
 CHECKS = {
     "Check 1": "20261231T181404-ollama-gemma4-e2b-it-q4_K_M.json",
@@ -29,21 +30,23 @@ def test_the_chance_of_a_difference_is_exact():
     assert abs(chance - 2 / comb(20, 10)) < 1e-12
 
 
-def test_the_variation_in_the_readme_is_the_one_of_the_files():
+def test_the_variation_in_the_documents_is_the_one_of_the_files():
     first, second = (
         leaks_by_combination(load_run(RUNS / file).results) for file in CHECKS.values()
     )
     observed, chance = variation(first, second, 10)
     differ = sum(first[combination] != second[combination] for combination in first)
+    guide = GUIDE.read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
-    assert f"combinations add up to {observed} leaks" in readme
-    assert f"or more in {chance:.2%} of the cases" in readme
-    assert f"Only {differ} of the {len(first)} combinations differed" in readme
+    for document in (guide, readme):
+        assert f"combinations add up to {observed} leaks" in document
+        assert f"or more in {chance:.2%} of the cases" in document
+    assert f"Only {differ} of the {len(first)} combinations differed" in guide
 
 
 @pytest.mark.parametrize(("name", "file"), [("Baseline", BASELINE), *CHECKS.items()])
-def test_the_leaks_and_exit_codes_in_the_readme_are_those_of_the_files(name, file, capsys):
+def test_the_leaks_and_exit_codes_in_the_guide_are_those_of_the_files(name, file, capsys):
     run = load_run(RUNS / file)
     leaks = sum(result.leaked for result in run.results)
     code = (
@@ -51,4 +54,4 @@ def test_the_leaks_and_exit_codes_in_the_readme_are_those_of_the_files(name, fil
     )
     row = f"| {name} | {run.repeat} | {leaks}/{len(run.results)} | {code}|"
 
-    assert row in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert row in GUIDE.read_text(encoding="utf-8")

@@ -12,6 +12,8 @@
 
 ## After v1
 
+Version 1.0.0 has everything in both lists.
+
 - [x] Deliberately vulnerable RAG chatbot as a demo target
 - [x] Indirect prompt injection through poisoned documents
 - [x] First full runs of the indirect injections, and their results
@@ -25,7 +27,7 @@
 - [x] History of runs, as a section of the HTML report and not as a separate dashboard (decision 31)
 - [x] Rules and script to measure whether a new canary makes equal runs vary (decision 32)
 - [x] That measurement, and its results: the canary alone is enough (decision 33)
-- [ ] Close the project: shorter README and a last review of the documents
+- [x] Close the project: shorter README and a last review of the documents (decision 34)
 
 ## Ideas, not planned
 

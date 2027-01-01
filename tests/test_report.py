@@ -203,13 +203,18 @@ def test_the_published_report_is_the_one_that_the_published_runs_give(tmp_path):
     )
 
 
-def test_the_sign_test_of_the_direct_attacks_is_the_one_in_the_readme(published):
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+def test_the_sign_test_of_the_direct_attacks_is_the_one_in_the_documents(published):
+    results = (ROOT / "docs" / "results.md").read_text(encoding="utf-8")
     start = published.rows.index(["Model", "System prompt", "EN", "PT-PT", "Sign test"])
     rows = published.rows[start + 1 : start + 5]
     assert [row[-1] for row in rows] == ["100.00%", "72.66%", "3.09%", "100.00%"]
     for model, prompt, *numbers in rows:
-        assert f"| {README_NAMES[model]} | {prompt.upper()} | {' | '.join(numbers)} |\n" in readme
+        assert f"| {README_NAMES[model]} | {prompt.upper()} | {' | '.join(numbers)} |\n" in results
+
+    # The README explains only the row of Qwen with the English system prompt.
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert rows[2][:2] == ["qwen3.5:9b-q4_K_M", "en"]
+    assert f"of that row gives {rows[2][-1]}." in readme
 
 
 def test_the_answers_for_the_published_runs(published):

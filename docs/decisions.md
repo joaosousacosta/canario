@@ -420,8 +420,8 @@ element, never in an attribute, a style or a link. The page has no scripts, and 
 outside resource. The tests use invented runs with hostile text in every field, because the published ones have almost no
 HTML in them. Two responses per run are shown, chosen by a fixed rule that the page states.
 
-**Cost:** GitHub shows the code of the page and not the page, so it has to be downloaded. It must be generated again whenever a
-run is published or its text changes. The explanations are written by hand, and only the numbers and the conclusions are
+**Cost:** GitHub shows the code of the page and not the page, so it has to be downloaded (changed by decision 31). It must be
+generated again whenever a run is published or its text changes. The explanations are written by hand, and only the numbers and the conclusions are
 computed.
 
 ## 28. A GitHub Action that compares a run with a saved baseline (2026-12-31)
@@ -459,7 +459,7 @@ fail with exactly 1, because a broken action also fails.
 
 **Cost:** moderate increases are often missed. A lucky baseline repeats its false alarms in every pull request (up to 9% in the worst
 of 40 simulated ones for each model). A pull request can change its own baseline, so a person has to review it. The time on a free
-runner was not measured.
+runner was not measured (it was later, in decision 30).
 
 ## 29. How the first real run of the action is measured, fixed before it (2026-12-31)
 
@@ -657,3 +657,23 @@ this is not the rate of false alarms of the action.
 
 **Cost:** one model, one pair of system prompts and one machine. For Gemma 4 E4B, Qwen 3.5 and the marker of the indirect injections, this raises
 the doubt but does not prove it. The 11 files add 11 MB to the repository and to the website.
+
+## 34. A short README, with the details in other documents (2027-01-01)
+
+The README had 973 lines, and more than a third of them were tables by attack and details of the judge, so few people would reach
+the end. It now has the answer, the counts of the direct attacks and the main limitations. The text was moved as it was, with only
+links and words such as "above" corrected, and no number, rule or conclusion changed. The summary in Portuguese is shorter, and says
+what decision 33 found.
+
+- `results.md`: every table, the observations made after seeing the data, the judge, and the complete list of limitations.
+- `usage.md`: the commands, the demo RAG chatbot and how to add an attack.
+- `github-action.md`: the guide, the rule and the first real run.
+
+Older decisions that say "in the README" may now refer to one of these. What decisions 29 and 32 require there is still in the README
+itself: that equal runs of the action vary more than assumed, and the limitation of the single canary. The four
+rows of the sign test of decision 27 are in `results.md`, and the README names the only one below 5%, with the same warning.
+
+The project is closed with version 1.0.0. The documentation of the action still asks to pin a commit SHA, because a tag can be moved.
+
+**Cost:** some numbers are now in two places. The tests compare the tables and the main numbers of the README with the saved runs too, but
+not every sentence. Old links to a section of the README that moved open its beginning.
