@@ -23,6 +23,7 @@ packages = ["src/canario"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools"]
 
 [tool.ruff]
 line-length = 100
@@ -34,3 +35,5 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "PTH"]
 [tool.ruff.lint.per-file-ignores]
 # pytest relies on plain asserts; the CLI tests start a subprocess.
 "tests/*" = ["S101", "S603"]
+# A permutation test needs a seed that can be repeated, not a secure one.
+"tools/*" = ["S311"]

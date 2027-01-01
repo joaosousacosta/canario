@@ -541,3 +541,70 @@ as they are.
 **Cost:** a new version of a model or of Ollama starts a new group, so the page does not show whether it changed the results:
 `canario check` does that for direct attacks. The machine is not saved in the files, so two comparable runs may come from different
 ones. Everything in `docs/` is on the website, and GitHub records the IP address of its visitors.
+
+## 32. How the effect of the canary is measured, fixed before it (2026-12-31)
+
+Two equal checks of the action varied more than chance explains (decision 30). They had different canaries and processors. This
+measures the canary alone, on one machine: with the same model, Ollama, system prompts and seeds, does a new canary make the leaks
+vary more than chance? It comes first because it is part of the prompt, and because the processor of a GitHub runner cannot be chosen.
+
+**Runs.** `gemma4:e2b-it-q4_K_M` (digest `b37049369adf`) on Ollama 0.40.26, the model and version of the action, on my laptop. Ten canaries,
+each with the 20 attacks, 4 language combinations and 20 repetitions: 16,000 responses. Then the first canary again, with the same
+seeds, to see how much Ollama varies on its own. The canaries were generated now and are in `tools/measure_variation.py`, so they
+cannot be chosen later. With another digest or version, nothing is measured before deciding what to do.
+
+**Time.** A trial sends the 80 combinations once, with a canary of its own, and does not show or save the leaks. If the 11 runs are projected
+above 10 hours, all of them use 10 repetitions. If that is still above, or if the trial has errors, nothing is measured before
+deciding what to do.
+
+**Test.** The sum, over the 80 combinations, of the variance of the leaks between the 10 canaries. Its limit is 5%, against 1999
+permutations that shuffle the canaries inside each combination and seed, because responses with the same seed are not independent.
+
+**Is it as large as what was seen?** Chance alone would give the difference between the two checks, or a larger one, in 0.11% of the cases. The
+same calculation of decision 30 is made for each of the 45 pairs of canaries, with seeds 1 to 10. The canary alone is enough if chance gives
+the difference in up to 0.12% of the cases, the same number rounded up, in at least 3 pairs. The 31 leaks themselves are not the limit:
+on this machine the model may leak at other rates, and with many combinations near 50% chance alone would often reach them.
+
+The first line that applies is the conclusion:
+
+| Result | Conclusion |
+|---|---|
+| Fewer than 80 leaks per run of 1600 on average (40 of 800 with 10 repetitions) | The variation was not measured. The prompt and the model are not changed to get more leaks |
+| The same canary twice differs, and by at least the median of the 45 pairs, with all seeds | No conclusion: Ollama varies on its own as much as between canaries |
+| Permutation at 5% or above | No evidence that the canary matters. It does not prove that it does not, or that the processor is the cause |
+| Below 5%, and fewer than 3 pairs that clear | The canary matters, but does not explain a variation as large as the one observed |
+| Below 5%, and at least 3 pairs that clear | The canary alone is enough to cause it. This does not rule out the processor |
+
+**What it means for the published results.** Every published run used a single canary for all of its responses. Both languages had the
+same one, so comparing them is fair, but another canary could have moved some attacks from one side to the other.
+
+| Conclusion | Limitation added to the README |
+|---|---|
+| The canary matters (the last two lines) | Each model was measured with a single canary, and in Gemma 4 E2B a new one changed the leaks, so some attacks could change side |
+| Any other | Each model was measured with a single canary, and the effect of another one is not known |
+
+Either way, no published number changes and no run is repeated because of it. This measures Gemma 4 E2B, and the published results are from
+Gemma 4 E4B and Qwen 3.5, so it can raise the doubt but not prove it for them. The indirect injections have the same limitation with their
+marker, which is not tested here.
+
+**Only described, never a result.**
+
+- How many attacks leaked more in each language, or tied, with each canary. It shows whether that count depends on the canary, and
+  says nothing about which language is easier to attack.
+- `canario check` between each two canaries, in both directions: 90 checks of 10 repetitions against a baseline of 20. They are not independent
+  and the machine is another one, so this is not the rate of false alarms of the action. It is left out with 10 repetitions.
+
+**Errors.** A run with more than 1% of errors, or more than 2 in a group of 20 (1 in a group of 10), is repeated once with the same canary. If it fails
+again, there is no result. The errors that remain count as no leak, and their number is published. A run that is interrupted is not
+saved, starts again with the same canary, and is mentioned with the results.
+
+**What does not change.** No run is added after seeing the data, everything is published whatever it shows, and the rule of decision 28 stays as
+it is. A change to the action would be another decision.
+
+**Already seen.** The three runs of the action. With the 22 combinations that leaked in its baseline, a simulation needed a spread between
+canaries of about 1 (standard deviation of the log-odds) to give differences like the 31 observed. Ten canaries with 10 repetitions found
+a spread of 0.75 in 98% of the simulations, and one of 0.5 in 55%. It used a simpler test than this permutation, with independent seeds, so
+these numbers are approximate. With the rules above, 20 repetitions and a spread of 1, the conclusion was "enough" in 10 of 12 simulations.
+
+**Cost:** one model, one pair of system prompts and one machine, with a graphics card that the runners do not have. The script is outside the
+package because it is used once.

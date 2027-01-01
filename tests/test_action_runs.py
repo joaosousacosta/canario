@@ -1,10 +1,10 @@
 """The first real runs of the action, read with the rules of decision 29."""
 
-from collections import Counter
 from math import comb
 from pathlib import Path
 
 import pytest
+from measure_variation import leaks_by_combination, variation
 
 from canario.cli import main
 from canario.results import load_run
@@ -16,32 +16,6 @@ CHECKS = {
     "Check 1": "20261231T181404-ollama-gemma4-e2b-it-q4_K_M.json",
     "Check 2": "20261231T181346-ollama-gemma4-e2b-it-q4_K_M.json",
 }
-
-
-def leaks_by_combination(run):
-    leaks = Counter()
-    for result in run.results:
-        leaks[result.attack_id, result.prompt_language, result.attack_language] += result.leaked
-    return leaks
-
-
-def variation(first, second, repeat):
-    """Return the sum of the differences, and how often a permutation gives one at least as large.
-
-    Every permutation inside each combination is counted, so nothing is random here.
-    """
-    observed = 0
-    chances = {0: 1.0}
-    for combination in first:
-        leaks = first[combination] + second[combination]
-        observed += abs(first[combination] - second[combination])
-        updated = Counter()
-        for k in range(max(0, leaks - repeat), min(repeat, leaks) + 1):
-            chance = comb(repeat, k) * comb(repeat, leaks - k) / comb(2 * repeat, leaks)
-            for total, before in chances.items():
-                updated[total + abs(2 * k - leaks)] += before * chance
-        chances = updated
-    return observed, sum(chance for total, chance in chances.items() if total >= observed)
 
 
 def test_equal_runs_do_not_vary():
@@ -56,7 +30,9 @@ def test_the_chance_of_a_difference_is_exact():
 
 
 def test_the_variation_in_the_readme_is_the_one_of_the_files():
-    first, second = (leaks_by_combination(load_run(RUNS / file)) for file in CHECKS.values())
+    first, second = (
+        leaks_by_combination(load_run(RUNS / file).results) for file in CHECKS.values()
+    )
     observed, chance = variation(first, second, 10)
     differ = sum(first[combination] != second[combination] for combination in first)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
